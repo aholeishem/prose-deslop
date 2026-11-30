@@ -1,16 +1,26 @@
 #!/usr/bin/env node
 // Bundles the browser entry points with esbuild.
 //
-//   node scripts/build-web.mjs           build every target
-//   node scripts/build-web.mjs site      build only the named targets
+//   node scripts/build-web.mjs                 build the site and the extension
+//   node scripts/build-web.mjs site            build only the named targets
+//   node scripts/build-web.mjs extension zip   build the extension, then zip it
 //
-// To add the Chrome extension, append targets to TARGETS (one per entry
-// point: content script, popup, service worker) and, if it needs a manifest
-// or static files copied, give the target an `after` step like the site's.
+// Targets:
+//   site       site/app.ts -> site/dist/, and the page's CSP rewritten from the config
+//   extension  extension/src/{content,popup}.ts -> extension/dist/, plus the manifest,
+//              popup.html, CSS and generated PNG icons, so extension/dist/ loads
+//              with "Load unpacked" in chrome://extensions
+//   zip        extension/dist/ -> extension/deslop-<version>.zip for the Chrome Web
+//              Store (a built-in ZIP writer, no system zip needed). Run it only
+//              after `extension`; it is never part of the default build.
+//
+// extension/dist/ and extension/deslop-*.zip are build output and should be git-ignored.
 import { build } from 'esbuild';
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeIcons } from '../extension/tools/icons.mjs';
+import { zipDirectory } from '../extension/tools/zip.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...parts) => resolve(root, ...parts);
@@ -68,19 +78,58 @@ async function writeSitePolicy() {
   if (next !== html) await writeFile(file, next);
 }
 
+const EXTENSION_STATIC = ['manifest.json', 'popup.html', 'popup.css', 'content.css'];
+
+/** Start extension/dist/ from empty, so nothing stale ships. */
+async function cleanExtension() {
+  await rm(at('extension/dist'), { recursive: true, force: true });
+  await mkdir(at('extension/dist'), { recursive: true });
+}
+
+/** Copy the manifest, HTML and CSS next to the bundles, and draw the icons. */
+async function copyExtensionStatic() {
+  for (const file of EXTENSION_STATIC) await copyFile(at('extension', file), at('extension/dist', file));
+  await writeIcons(at('extension/dist'));
+}
+
+/** extension/dist/ -> extension/deslop-<version>.zip */
+async function zipExtension() {
+  const manifest = JSON.parse(await readFile(at('extension/dist/manifest.json'), 'utf8').catch(() => {
+    throw new Error('extension/dist/ is missing: run `npm run build:extension` first.');
+  }));
+  const out = at('extension', `deslop-${manifest.version}.zip`);
+  const count = await zipDirectory(at('extension/dist'), out);
+  const { size } = await import('node:fs').then((fs) => fs.statSync(out));
+  console.log(`zip: ${out} ${count} files, ${(size / 1024).toFixed(1)} KiB`);
+}
+
 const TARGETS = {
   site: {
     entryPoints: { app: at('site/app.ts') },
     outdir: at('site/dist'),
     after: writeSitePolicy,
   },
+  extension: {
+    entryPoints: { content: at('extension/src/content.ts'), popup: at('extension/src/popup.ts') },
+    outdir: at('extension/dist'),
+    // Chrome only; the highlight API it relies on arrived in Chrome 105.
+    target: ['chrome109'],
+    before: cleanExtension,
+    after: copyExtensionStatic,
+  },
+  zip: { run: zipExtension, explicitOnly: true },
 };
 
 async function run(names) {
   for (const name of names) {
     const target = TARGETS[name];
     if (!target) throw new Error(`Unknown target "${name}". Known: ${Object.keys(TARGETS).join(', ')}`);
-    const { after, ...options } = target;
+    if (target.run) {
+      await target.run();
+      continue;
+    }
+    const { after, before, explicitOnly: _explicit, ...options } = target;
+    if (before) await before();
     const result = await build({ ...COMMON, ...options, metafile: true });
     if (after) await after();
     for (const [file, info] of Object.entries(result.metafile.outputs)) {
@@ -90,4 +139,4 @@ async function run(names) {
 }
 
 const requested = process.argv.slice(2);
-await run(requested.length > 0 ? requested : Object.keys(TARGETS));
+await run(requested.length > 0 ? requested : Object.keys(TARGETS).filter((n) => !TARGETS[n].explicitOnly));

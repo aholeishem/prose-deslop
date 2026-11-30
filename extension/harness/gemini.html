@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-site="gemini" data-deslop-host="gemini.google.com">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harness: Gemini</title>
+  <link rel="stylesheet" href="harness.css">
+  <!-- The same stylesheet and script the extension injects on the real site. -->
+  <link rel="stylesheet" href="../dist/content.css">
+</head>
+<body>
+  <main class="page">
+    <p class="title">Deslop harness: Gemini look-alike. Query: ?theme=dark, ?broken=replies, ?broken=composer, ?fast=1</p>
+    <div id="thread"></div>
+  </main>
+  <div id="composer"></div>
+  <script src="shim.js"></script>
+  <script src="harness.js"></script>
+  <script src="site-gemini.js"></script>
+  <script src="../dist/content.js"></script>
+</body>
+</html>

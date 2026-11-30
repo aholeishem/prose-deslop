@@ -5,3 +5,5 @@ dist/
 .DS_Store
 corpus/cache/
 site/dist/
+extension/dist/
+extension/*.zip

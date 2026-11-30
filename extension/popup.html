@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Deslop</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <span class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8"/><path class="brand-line" d="M8 21.5h16"/><path class="brand-d" d="M10 9h5.5a5.5 5.5 0 0 1 0 11H10z"/></svg>
+      <span>Deslop</span>
+    </span>
+    <label id="site-switch" class="switch" hidden>
+      <input type="checkbox" id="site-on" role="switch">
+      <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+      <span id="site-label" class="switch-label">On here</span>
+    </label>
+  </header>
+
+  <main>
+    <p id="site-note" class="site-note" hidden></p>
+
+    <label for="draft" class="field-label">Paste text to check</label>
+    <textarea id="draft" rows="6" spellcheck="true" autocomplete="off" placeholder="A post, an email or a cover letter."></textarea>
+
+    <p id="announce" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+
+    <p id="empty" class="empty">Your score shows up here. Nothing you paste leaves your browser.</p>
+
+    <section id="results" class="results" hidden>
+      <div class="score-row" id="score">
+        <span class="score-value" id="score-value">0</span><span class="score-out">/100</span>
+        <span class="score-band" id="score-band"></span>
+      </div>
+      <p class="score-help"><span id="low-confidence" hidden>This text is short, so treat the score as a rough guide. </span>0 means no chatbot habits found.</p>
+
+      <div class="actions">
+        <button type="button" id="copy-prompt" class="button button-primary">Copy deslop prompt</button>
+        <button type="button" id="copy-image" class="button">Copy result as image</button>
+      </div>
+      <p class="hint" id="action-hint">Paste the prompt into ChatGPT, Gemini or Claude.</p>
+      <div id="prompt-fallback" class="prompt-fallback" hidden>
+        <label for="prompt-text" class="field-label">Copying was blocked. Select the prompt and copy it yourself:</label>
+        <textarea id="prompt-text" rows="5" readonly></textarea>
+      </div>
+
+      <h2 class="panel-title" id="marked-title">Your text, with the tells underlined</h2>
+      <div id="marked" class="marked" role="group" aria-labelledby="marked-title"></div>
+      <p id="why" class="why" aria-live="polite">Hover an underline to see why it was flagged.</p>
+
+      <h2 class="panel-title">What it found</h2>
+      <ul id="tells" class="tells"></ul>
+      <p id="no-tells" class="no-tells" hidden>No chatbot habits found. This reads like you.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <button type="button" id="export" class="link-button">Export feedback (JSONL)</button>
+    <span id="export-note" class="foot-note"></span>
+    <a id="waitlist" class="pro-link" target="_blank" rel="noopener noreferrer" hidden>Deslop Pro: join the waitlist</a>
+  </footer>
+</body>
+</html>
