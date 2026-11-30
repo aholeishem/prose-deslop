@@ -13,7 +13,7 @@ export const hedgingStacks = defineRule<Record<string, never>>({
   meta: {
     id: 'hedging-stacks',
     category: 'tone',
-    defaultSeverity: 'error',
+    defaultSeverity: 'off',
     label: 'stacked hedges',
     description: 'Two hedges on one claim ("may potentially").',
     explanation: 'Chatbots are trained to qualify everything, so they double up hedges that a person would use once.',

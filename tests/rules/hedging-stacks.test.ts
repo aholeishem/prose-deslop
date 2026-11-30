@@ -19,13 +19,16 @@ const valid = [
   'Children tend to copy what they see, and they are generally right to.',
   'We met in May potentially to sign the lease, but the landlord never came.',
   'The `may potentially` flag is documented in the API reference.',
+  // pairs human writers use all the time are no longer flagged
+  'Caching can potentially improve load times.',
+  'Anything that could potentially embarrass you is worth avoiding.',
+  'You could conceivably place a class definition inside an if statement.',
 ];
 
 const invalid: [string, string[]][] = [
   ['This may potentially reduce costs.', ['may potentially']],
   ['The update might possibly break older plugins.', ['might possibly']],
   ['We could perhaps revisit this next quarter.', ['could perhaps']],
-  ['Caching can potentially improve load times.', ['can potentially']],
   ['Potentially could save hours each week.', ['Potentially could']],
   ['It possibly might rain later.', ['possibly might']],
   ['Users generally tend to skip long forms.', ['generally tend to']],

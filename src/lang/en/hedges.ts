@@ -5,6 +5,10 @@
  *
  * Left out on purpose: "could possibly" and "can possibly" ("What could
  * possibly go wrong?") and "cannot possibly", which are idioms, not hedges.
+ * Also left out, because human writers use them all the time and the machine
+ * samples never do: "could potentially" and "can potentially" (common in
+ * technical and business writing) and "conceivably" after any modal ("You
+ * could conceivably put a class inside an if statement").
  */
 export interface HedgePair {
   first: string;
@@ -15,10 +19,9 @@ export interface HedgePair {
 const TEND = 'tend(?:s|ed|ing)? to';
 
 export const HEDGE_PAIRS: readonly HedgePair[] = [
-  { first: 'may', second: '(?:potentially|possibly|perhaps|conceivably)', keep: 1 },
-  { first: 'might', second: '(?:potentially|possibly|perhaps|conceivably)', keep: 1 },
-  { first: 'could', second: '(?:potentially|perhaps|conceivably)', keep: 1 },
-  { first: 'can', second: 'potentially', keep: 1 },
+  { first: 'may', second: '(?:potentially|possibly|perhaps)', keep: 1 },
+  { first: 'might', second: '(?:potentially|possibly|perhaps)', keep: 1 },
+  { first: 'could', second: 'perhaps', keep: 1 },
   { first: '(?:potentially|possibly|perhaps|arguably)', second: '(?:could|might|may)', keep: 2 },
   { first: 'potentially', second: 'can', keep: 2 },
   { first: '(?:generally|typically|usually)', second: TEND, keep: 2 },

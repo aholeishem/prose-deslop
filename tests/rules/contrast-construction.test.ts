@@ -24,6 +24,15 @@ const valid = [
   'It was more than a year before we spoke again.',
   // quotes are skipped
   "> It's not a bug — it's a feature.\n\nThat old joke still gets a laugh.",
+  // one plain contrast of each new kind, alone in a page, is ordinary writing
+  `${filler(5)} Commit to a process, not a goal. ${filler(5)}`,
+  `${filler(5)} He earned his keep not by doing good work, but by keeping the mayor happy. ${filler(5)}`,
+  `${filler(5)} Clean code is not a goal. It is an attempt to make sense of the complexity. ${filler(5)}`,
+  `${filler(5)} I don't mean this to offend. I mean it as a job description. ${filler(5)}`,
+  `${filler(5)} I hoped he would call. He did not. ${filler(5)}`,
+  // "less" and "more" that are not a contrast pivot
+  'The scientists knew less about scurvy than the average sea captain did.',
+  'Rail is less in the USA than in many other developed markets.',
 ];
 
 const invalid: [string, string[]][] = [
@@ -49,6 +58,39 @@ const invalid: [string, string[]][] = [
   ],
 ];
 
+const pivots: [string, string][] = [
+  ['Changing a habit is less about willpower than about design.', 'Changing a habit is less about willpower than about design.'],
+  [
+    'Leadership is less about knowing what comes next and more about building confidence.',
+    'Leadership is less about knowing what comes next and more about building confidence.',
+  ],
+  ['Spend less time chasing updates and more time getting things done.', 'Spend less time chasing updates and more time getting things done.'],
+  ['Today, the company can focus less on its books and more on its future.', 'the company can focus less on its books and more on its future.'],
+];
+
+/** Plain forms added from the samples; each text has more than the allowance. */
+const repeated: [string, string[]][] = [
+  [
+    'Customer feedback is data, not ground truth. Engineers are partners, not ticket queues.',
+    ['Customer feedback is data, not ground truth.', 'Engineers are partners, not ticket queues.'],
+  ],
+  [
+    'What separates strong leaders is not that they predict change, but that they respond to it. Sleep is not time taken away from work. It is an investment in the hours you are awake.',
+    [
+      'What separates strong leaders is not that they predict change, but that they respond to it.',
+      'Sleep is not time taken away from work. It is an investment in the hours you are awake.',
+    ],
+  ],
+  [
+    "In hard times, people don't need leaders with all the answers. They need leaders who are honest. Plans change. Purpose should not.",
+    ["people don't need leaders with all the answers. They need leaders who are honest.", 'Plans change. Purpose should not.'],
+  ],
+  [
+    'True leadership shows not when things are calm, but when the path is unclear. Anchor to purpose, not to plans.',
+    ['True leadership shows not when things are calm, but when the path is unclear.', 'Anchor to purpose, not to plans.'],
+  ],
+];
+
 describe('contrast-construction', () => {
   it.each(valid)('passes: %s', (text) => {
     expect(run(contrastConstruction, text)).toEqual([]);
@@ -56,6 +98,19 @@ describe('contrast-construction', () => {
 
   it.each(invalid)('flags: %s', (text, expected) => {
     expect(passages(contrastConstruction, text)).toEqual(expected);
+  });
+
+  it.each(pivots)('flags the less/more pivot: %s', (text, expected) => {
+    expect(passages(contrastConstruction, text)).toEqual([expected]);
+  });
+
+  it.each(repeated)('flags repeated new plain forms: %s', (text, expected) => {
+    expect(passages(contrastConstruction, text)).toEqual(expected);
+  });
+
+  it('keeps a heading and the paragraph under it apart', () => {
+    const text = '## Anchor to purpose, not to plans\n\nPlans change. Purpose should not.\n\nRead on.';
+    expect(passages(contrastConstruction, text)).toEqual(['Anchor to purpose, not to plans', 'Plans change. Purpose should not.']);
   });
 
   it('reports plain forms once there are more than the allowance', () => {

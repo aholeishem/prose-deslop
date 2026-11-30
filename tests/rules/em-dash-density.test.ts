@@ -18,10 +18,14 @@ const valid = [
   'Read pages 12–40 before the 9–11 a.m. seminar on 1914–1918.',
   // dashes inside code are not counted
   '```\n// a — b — c — d — e\n```\n\nThe code above prints a list.',
-  // news with one dash
+  // news with one aside
   'The mayor — who took office in January — announced the budget on Tuesday. ' + words(40),
-  // essay at the edge: 3 dashes in 600 words is exactly 5 per 1000, not above it
-  `${words(200)} — ${words(200)} — ${words(199)} — end`,
+  // three dashes in a short line is fine: at least four are needed
+  'It works — mostly — and it ships — today.',
+  // a heavy human user: 10 per 1000 words is common in essays and fiction
+  Array.from({ length: 10 }, () => `${words(99)} — `).join(''),
+  // at the edge: 9 dashes in 600 words is exactly 15 per 1000, not above it
+  Array.from({ length: 9 }, () => `${words(66)} — `).join('') + words(6),
 ];
 
 describe('em-dash-density', () => {
@@ -29,16 +33,16 @@ describe('em-dash-density', () => {
     expect(run(emDashDensity, text)).toEqual([]);
   });
 
-  it('flags three em dashes in 150 words, as one finding with every dash', () => {
-    const text = `${words(50)} — ${words(50)} — ${words(48)} — end`;
+  it('flags four em dashes in 200 words, as one finding with every dash', () => {
+    const text = `${words(50)} — ${words(50)} — ${words(50)} — ${words(49)} — end`;
     const reports = run(emDashDensity, text);
     expect(reports).toHaveLength(1);
     const r = reports[0]!;
     expect(r.text).toBe('—');
     expect(r.start).toBe(text.indexOf('—'));
-    expect(r.summary).toBe('3 em dashes in 149 words');
-    expect(r.spans).toHaveLength(3);
-    expect(r.message).toBe('3 em dashes in 149 words. Swap most of them for commas, colons, or full stops.');
+    expect(r.summary).toBe('4 em dashes in 200 words');
+    expect(r.spans).toHaveLength(4);
+    expect(r.message).toBe('4 em dashes in 200 words. Swap most of them for commas, colons, or full stops.');
   });
 
   it('counts spaced en dashes as em dashes', () => {
@@ -47,14 +51,14 @@ describe('em-dash-density', () => {
   });
 
   const invalid: [string, string][] = [
-    ['Short note—with—three—dashes.', '3 em dashes in 5 words'],
-    ['It works — mostly — and it ships — today.', '3 em dashes in 7 words'],
-    [`${words(100)} — ${words(100)} — ${words(100)} — ${words(100)} — end`, '4 em dashes in 401 words'],
+    ['Short—note—with—four—dashes.', '4 em dashes in 5 words'],
+    ['It works — mostly — and it ships — today — maybe.', '4 em dashes in 8 words'],
+    [`${words(50)} — ${words(50)} — ${words(50)} — ${words(50)} — end`, '4 em dashes in 201 words'],
     ['The answer—surprisingly—was yes. The cost—as always—was time.', '4 em dashes in 11 words'],
-    ['**Speed** — fast. **Price** — fair. **Support** — great.', '3 em dashes in 6 words'],
-    ['- One — a\n- Two — b\n- Three — c', '3 em dashes in 6 words'],
+    ['**Speed** — fast. **Price** — fair. **Support** — great. **Setup** — easy.', '4 em dashes in 8 words'],
+    ['- One — a\n- Two — b\n- Three — c\n- Four — d', '4 em dashes in 8 words'],
     [`${words(300)} ${'— x '.repeat(5)}`, '5 em dashes in 305 words'],
-    ['Wait — what? No — really — no.', '3 em dashes in 5 words'],
+    ['Wait — what? No — really — no — stop.', '4 em dashes in 6 words'],
   ];
 
   it.each(invalid)('flags case %#', (text, summary) => {
@@ -65,7 +69,8 @@ describe('em-dash-density', () => {
 
   it('respects options', () => {
     const text = 'It works — mostly — and it ships — today.';
-    expect(run(emDashDensity, text, { minCount: 4 })).toEqual([]);
-    expect(passages(emDashDensity, `${words(500)} — a — b — c`, { maxPer1000Words: 10 })).toEqual([]);
+    expect(passages(emDashDensity, text, { minCount: 3 })).toEqual(['—']);
+    expect(run(emDashDensity, `${words(500)} — a — b — c — d`, { maxPer1000Words: 10 })).toEqual([]);
+    expect(run(emDashDensity, Array.from({ length: 10 }, () => `${words(99)} — `).join(''), { maxPer1000Words: 5 })).toHaveLength(1);
   });
 });
