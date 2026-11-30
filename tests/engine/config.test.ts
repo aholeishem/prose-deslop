@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, resolveRules } from '../../src/core/config.js';
+import { ConfigError, resolveRules, validateConfig } from '../../src/core/config.js';
 import type { Config } from '../../src/core/types.js';
 import { allFakeRules } from './fake-rules.js';
 
@@ -46,6 +46,56 @@ describe('resolveRules', () => {
     );
     expect(() => resolveRules({ rules: { 'fake-word': ['warn', 3 as never] } }, allFakeRules)).toThrow(
       ConfigError,
+    );
+  });
+});
+
+describe('validateConfig: fix and feedback', () => {
+  const check = (raw: unknown) => validateConfig(raw, allFakeRules);
+
+  it('accepts a full fix section and a feedback section', () => {
+    const raw = {
+      fix: { provider: 'openai-compatible', model: 'llama3', baseUrl: 'http://localhost:11434/v1', apiKeyEnv: 'MY_KEY', mode: 'full' },
+      feedback: { enabled: false, path: 'logs/f.jsonl' },
+    };
+    expect(check(raw)).toEqual(raw);
+    expect(check({ fix: {}, feedback: {} })).toEqual({ fix: {}, feedback: {} });
+  });
+
+  it.each([
+    [{ fix: 3 }, /"fix" must be an object/],
+    [{ fix: { provider: 'acme' } }, /Unknown provider "acme" in "fix.provider"/],
+    [{ fix: { model: '' } }, /"fix.model" must be a non-empty string/],
+    [{ fix: { baseUrl: 'localhost:11434' } }, /"fix.baseUrl" must be an http\(s\) URL/],
+    [{ fix: { mode: 'all' } }, /"fix.mode" must be "spans" or "full"/],
+    [{ fix: { apiKey: 'x' } }, /Unknown key "fix.apiKey"/],
+    [{ fix: { apiKeyEnv: 'has spaces' } }, /NAME of an environment variable/],
+    [{ feedback: { enabled: 'yes' } }, /"feedback.enabled" must be true or false/],
+    [{ feedback: { path: 3 } }, /"feedback.path" must be a non-empty string/],
+    [{ feedback: { dir: 'x' } }, /Unknown key "feedback.dir"/],
+  ])('rejects %j', (raw, message) => {
+    expect(() => check(raw)).toThrow(ConfigError);
+    expect(() => check(raw)).toThrow(message);
+  });
+
+  it.each(['sk-proj-abc123def456', 'sk_live_123456789', 'AIzaSyA1234567890abcdefghij', 'aB3dE5gH7jK9mN1pQ3sT5vX7'])(
+    'treats an actual key in apiKeyEnv as an error and never echoes it (%s)',
+    (key) => {
+      let message = '';
+      try {
+        check({ fix: { apiKeyEnv: key } });
+      } catch (error) {
+        expect(error).toBeInstanceOf(ConfigError);
+        message = (error as Error).message;
+      }
+      expect(message).toContain('the NAME of an environment variable');
+      expect(message).not.toContain(key);
+    },
+  );
+
+  it('accepts ordinary variable names, long ones included', () => {
+    expect(check({ fix: { apiKeyEnv: 'COMPANY_INTERNAL_LLM_GATEWAY_API_KEY' } }).fix?.apiKeyEnv).toBe(
+      'COMPANY_INTERNAL_LLM_GATEWAY_API_KEY',
     );
   });
 });

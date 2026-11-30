@@ -10,3 +10,5 @@ export {
   matchesGlob,
 } from './config.js';
 export type { LoadedConfig } from './config.js';
+export { FeedbackLog, feedbackPath, DEFAULT_FEEDBACK_PATH } from '../feedback/log.js';
+export type { FeedbackLogOptions } from '../feedback/log.js';

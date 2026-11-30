@@ -144,7 +144,9 @@ describe('loadConfigFile', () => {
   const cases: [string, string, string, RegExp][] = [
     ['invalid JSON', '.deslop.json', '{ "rules": ', /invalid JSON/],
     ['not an object', '.deslop.json', '[1, 2]', /must be an object, got an array/],
-    ['unknown key', '.deslop.json', '{ "fix": {} }', /Unknown key "fix"/],
+    ['unknown key', '.deslop.json', '{ "sarif": {} }', /Unknown key "sarif"/],
+    ['unknown fix key', '.deslop.json', '{ "fix": { "apiKey": "x" } }', /Unknown key "fix.apiKey"/],
+    ['key in apiKeyEnv', '.deslop.json', '{ "fix": { "apiKeyEnv": "sk-abc123" } }', /NAME of an environment variable/],
     ['unknown rule id', '.deslop.json', '{ "rules": { "no-such-rule": "warn" } }', /Unknown rule "no-such-rule"/],
     ['bad severity', '.deslop.json', '{ "rules": { "stock-phrases": "loud" } }', /invalid severity "loud"/],
     ['bad options', '.deslop.json', '{ "rules": { "stock-phrases": ["warn", 3] } }', /options must be an object/],
@@ -284,7 +286,7 @@ describe('schema.json', () => {
     const schema = JSON.parse(await readFile(new URL('../../schema.json', import.meta.url), 'utf8'));
     expect(Object.keys(schema.properties.rules.properties).sort()).toEqual(builtinRules.map((r) => r.meta.id).sort());
     expect(Object.keys(schema.properties).sort()).toEqual(
-      ['$schema', 'extends', 'ignore', 'lang', 'overrides', 'plugins', 'rules', 'score'].sort(),
+      ['$schema', 'extends', 'feedback', 'fix', 'ignore', 'lang', 'overrides', 'plugins', 'rules', 'score'].sort(),
     );
     expect(schema.additionalProperties).toBe(false);
   });

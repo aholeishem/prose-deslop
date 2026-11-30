@@ -1,4 +1,14 @@
-import type { Config, Preset, Rule, RuleSetting, Severity, SeveritySetting } from './types.js';
+import type {
+  Config,
+  FeedbackConfig,
+  FixConfig,
+  Preset,
+  ProviderName,
+  Rule,
+  RuleSetting,
+  Severity,
+  SeveritySetting,
+} from './types.js';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -65,7 +75,18 @@ export function resolveRules(config: Config, registry: readonly Rule[]): ActiveR
   return active;
 }
 
-const CONFIG_KEYS = ['$schema', 'extends', 'lang', 'rules', 'score', 'ignore', 'overrides', 'plugins'];
+const CONFIG_KEYS = ['$schema', 'extends', 'lang', 'rules', 'score', 'ignore', 'overrides', 'plugins', 'fix', 'feedback'];
+
+export const PROVIDER_NAMES: readonly ProviderName[] = ['openai', 'anthropic', 'gemini', 'openai-compatible'];
+const FIX_KEYS = ['provider', 'model', 'baseUrl', 'apiKeyEnv', 'mode'];
+const FEEDBACK_KEYS = ['enabled', 'path'];
+/** Shapes of real API keys, so a key pasted where a variable name belongs is caught. */
+function looksLikeKey(value: string): boolean {
+  if (/^(?:sk-|sk_|AIza|xai-|gsk_|ghp_|key-)/.test(value)) return true;
+  // Long mixed-case strings with digits are keys; variable names are short or upper case.
+  return value.length >= 24 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value);
+}
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 const typeName = (value: unknown): string =>
   value === null ? 'null' : Array.isArray(value) ? 'an array' : typeof value === 'object' ? 'an object' : typeof value;
@@ -151,5 +172,75 @@ export function validateConfig(raw: unknown, registry: readonly Rule[]): Config 
       };
     });
   }
+  if (raw.fix !== undefined) config.fix = checkFix(raw.fix);
+  if (raw.feedback !== undefined) config.feedback = checkFeedback(raw.feedback);
   return config;
+}
+
+function checkKeys(value: Record<string, unknown>, section: string, allowed: string[]): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) {
+      throw new ConfigError(`Unknown key "${section}.${key}"; allowed keys are ${allowed.map((k) => `"${k}"`).join(', ')}.`);
+    }
+  }
+}
+
+function checkString(value: unknown, where: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ConfigError(`"${where}" must be a non-empty string, got ${typeName(value)}.`);
+  }
+  return value;
+}
+
+function checkFix(raw: unknown): FixConfig {
+  if (!isPlainObject(raw)) throw new ConfigError(`"fix" must be an object, got ${typeName(raw)}.`);
+  checkKeys(raw, 'fix', FIX_KEYS);
+  const fix: FixConfig = {};
+  if (raw.provider !== undefined) {
+    if (typeof raw.provider !== 'string' || !PROVIDER_NAMES.includes(raw.provider as ProviderName)) {
+      throw new ConfigError(
+        `Unknown provider ${JSON.stringify(raw.provider)} in "fix.provider"; use one of ${PROVIDER_NAMES.map((p) => `"${p}"`).join(', ')}.`,
+      );
+    }
+    fix.provider = raw.provider as ProviderName;
+  }
+  if (raw.model !== undefined) fix.model = checkString(raw.model, 'fix.model');
+  if (raw.baseUrl !== undefined) {
+    const url = checkString(raw.baseUrl, 'fix.baseUrl');
+    if (!/^https?:\/\/[^\s]+$/.test(url)) {
+      throw new ConfigError(`"fix.baseUrl" must be an http(s) URL, got ${JSON.stringify(url)}.`);
+    }
+    fix.baseUrl = url;
+  }
+  if (raw.apiKeyEnv !== undefined) {
+    // Never echo the value back: it may be a real key.
+    if (typeof raw.apiKeyEnv !== 'string' || looksLikeKey(raw.apiKeyEnv) || !ENV_NAME.test(raw.apiKeyEnv)) {
+      throw new ConfigError(
+        '"fix.apiKeyEnv" must be the NAME of an environment variable, such as "ANTHROPIC_API_KEY", never the key itself. ' +
+          'Put the key in that variable and its name here.',
+      );
+    }
+    fix.apiKeyEnv = raw.apiKeyEnv;
+  }
+  if (raw.mode !== undefined) {
+    if (raw.mode !== 'spans' && raw.mode !== 'full') {
+      throw new ConfigError(`"fix.mode" must be "spans" or "full", got ${JSON.stringify(raw.mode)}.`);
+    }
+    fix.mode = raw.mode;
+  }
+  return fix;
+}
+
+function checkFeedback(raw: unknown): FeedbackConfig {
+  if (!isPlainObject(raw)) throw new ConfigError(`"feedback" must be an object, got ${typeName(raw)}.`);
+  checkKeys(raw, 'feedback', FEEDBACK_KEYS);
+  const feedback: FeedbackConfig = {};
+  if (raw.enabled !== undefined) {
+    if (typeof raw.enabled !== 'boolean') {
+      throw new ConfigError(`"feedback.enabled" must be true or false, got ${JSON.stringify(raw.enabled)}.`);
+    }
+    feedback.enabled = raw.enabled;
+  }
+  if (raw.path !== undefined) feedback.path = checkString(raw.path, 'feedback.path');
+  return feedback;
 }

@@ -93,6 +93,30 @@ export interface ConfigOverride {
   rules: Record<string, RuleSetting>;
 }
 
+/** Where model rewrites come from. "openai-compatible" covers Ollama and other local or hosted endpoints. */
+export type ProviderName = 'openai' | 'anthropic' | 'gemini' | 'openai-compatible';
+export type FixMode = 'spans' | 'full';
+
+/** The `fix` config section. API keys never live here: `apiKeyEnv` is the NAME of an environment variable. */
+export interface FixConfig {
+  provider?: ProviderName;
+  model?: string;
+  /** Base URL of an OpenAI-compatible endpoint, e.g. "http://localhost:11434/v1". */
+  baseUrl?: string;
+  /** Name of the environment variable that holds the API key, e.g. "ANTHROPIC_API_KEY". */
+  apiKeyEnv?: string;
+  /** "spans" rewrites only flagged sentences; "full" rewrites the whole document. */
+  mode?: FixMode;
+}
+
+/** The `feedback` config section: the local log of accepted, rejected and edited rewrites. */
+export interface FeedbackConfig {
+  /** Default true. */
+  enabled?: boolean;
+  /** Relative to the project root (the config file's directory). Default ".deslop/feedback.jsonl". */
+  path?: string;
+}
+
 /**
  * A config file's contents. `lint()` reads `extends`, `lang` and `rules`; the
  * Node side (`loadConfig`, the CLI) also honours `score`, `ignore`,
@@ -111,6 +135,10 @@ export interface Config {
   overrides?: ConfigOverride[];
   /** Paths, relative to the config file, of ES modules whose default export is a Rule or Rule[]. */
   plugins?: string[];
+  /** Model rewrites (bring your own model). */
+  fix?: FixConfig;
+  /** The local feedback log. */
+  feedback?: FeedbackConfig;
 }
 
 export interface LintResult {

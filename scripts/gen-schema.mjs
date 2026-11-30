@@ -77,6 +77,47 @@ const schema = {
       ...globs,
       description: 'Paths, relative to this file, of ES modules whose default export is a rule or a list of rules.',
     },
+    fix: {
+      type: 'object',
+      additionalProperties: false,
+      description: 'Model rewrites (bring your own model). API keys never go here: they come from environment variables.',
+      properties: {
+        provider: {
+          enum: ['openai', 'anthropic', 'gemini', 'openai-compatible'],
+          description: 'Which provider to call. Default: picked from the environment (DESLOP_BASE_URL, ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY).',
+        },
+        model: { type: 'string', minLength: 1, description: 'Model id. --model and DESLOP_MODEL also set it.' },
+        baseUrl: {
+          type: 'string',
+          pattern: '^https?://\\S+$',
+          description: 'Base URL of an OpenAI-compatible endpoint, e.g. "http://localhost:11434/v1" for Ollama.',
+        },
+        apiKeyEnv: {
+          type: 'string',
+          pattern: '^[A-Za-z_][A-Za-z0-9_]*$',
+          description: 'The NAME of the environment variable holding the API key, e.g. "ANTHROPIC_API_KEY". Never the key itself.',
+        },
+        mode: {
+          enum: ['spans', 'full'],
+          default: 'spans',
+          description: '"spans" rewrites only flagged sentences; "full" rewrites the whole document.',
+        },
+      },
+    },
+    feedback: {
+      type: 'object',
+      additionalProperties: false,
+      description: 'The local log of accepted, rejected and edited rewrites.',
+      properties: {
+        enabled: { type: 'boolean', default: true, description: 'Append a record for each decision.' },
+        path: {
+          type: 'string',
+          minLength: 1,
+          default: '.deslop/feedback.jsonl',
+          description: "Relative to this file's directory.",
+        },
+      },
+    },
   },
 };
 
