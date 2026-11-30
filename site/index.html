@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Deslop: sound like yourself</title>
+  <meta name="description" content="Paste a draft and see the phrases that make it read like a chatbot wrote it. A free style check that runs in your browser. Your text never leaves the page.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c1a17'/%3E%3Cpath d='M8 21.5h16' stroke='%23e8743b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M10 9h5.5a5.5 5.5 0 0 1 0 11H10z' fill='none' stroke='%23f7f5f0' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="dist/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#draft">Skip to the text box</a>
+
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./" aria-label="Deslop home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8"/><path class="brand-line" d="M8 21.5h16"/><path class="brand-d" d="M10 9h5.5a5.5 5.5 0 0 1 0 11H10z"/></svg>
+        <span>Deslop</span>
+      </a>
+      <a id="chrome" class="button button-quiet" role="link" aria-disabled="true">Chrome extension coming soon</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="title">
+      <h1 id="title">Sound like yourself.</h1>
+      <p class="lede">Catch the AI tells before your readers do. Paste a draft and Deslop underlines the phrases and habits that make writing read like a chatbot made it.</p>
+    </section>
+
+    <section class="wrap checker" aria-label="Check your text">
+      <div class="panel">
+        <div class="field-head">
+          <label for="draft" class="field-label">Paste what the chatbot wrote</label>
+          <button type="button" id="example" class="link-button">Try an example</button>
+        </div>
+        <textarea id="draft" rows="9" spellcheck="true" autocomplete="off" placeholder="Paste a post, an email or a cover letter here."></textarea>
+
+        <div class="compare-toggle">
+          <button type="button" id="compare-toggle" class="link-button" aria-expanded="false" aria-controls="compare-box">Compare with a rewrite</button>
+        </div>
+        <div id="compare-box" class="compare-box" hidden>
+          <label for="rewrite" class="field-label">Paste the rewrite</label>
+          <textarea id="rewrite" rows="7" spellcheck="true" autocomplete="off" placeholder="Paste the new version to see how the score moves."></textarea>
+        </div>
+      </div>
+
+      <p id="announce" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+
+      <div id="empty" class="empty">
+        <p>Your score shows up here as you type. Nothing you paste is sent anywhere.</p>
+      </div>
+
+      <div id="results" class="results" hidden>
+        <div class="scores">
+          <div class="score-card" id="score-before">
+            <p class="score-kicker" id="score-before-kicker">Slop score</p>
+            <p class="score-line"><span class="score-value" id="score-before-value">0</span><span class="score-out">/100</span></p>
+            <p class="score-band" id="score-before-band"></p>
+          </div>
+          <div class="score-arrow" id="score-arrow" aria-hidden="true" hidden>→</div>
+          <div class="score-card" id="score-after" hidden>
+            <p class="score-kicker">After the rewrite</p>
+            <p class="score-line"><span class="score-value" id="score-after-value">0</span><span class="score-out">/100</span></p>
+            <p class="score-band" id="score-after-band"></p>
+          </div>
+        </div>
+        <p class="score-help">0 means no chatbot habits found; higher means more of them. <span id="low-confidence" hidden>This text is short, so treat the score as a rough guide.</span></p>
+
+        <div class="actions">
+          <div class="action">
+            <button type="button" id="copy-prompt" class="button button-primary">Copy deslop prompt</button>
+            <p class="hint" id="copy-prompt-hint">Paste it into ChatGPT, Gemini or Claude</p>
+          </div>
+          <div class="action">
+            <button type="button" id="copy-image" class="button">Copy result as image</button>
+            <p class="hint" id="copy-image-hint">A card you can share, with the tells underlined</p>
+          </div>
+        </div>
+
+        <div id="prompt-fallback" class="prompt-fallback" hidden>
+          <label for="prompt-text" class="field-label">This browser blocked copying. Select the prompt and copy it yourself:</label>
+          <textarea id="prompt-text" rows="8" readonly></textarea>
+        </div>
+
+        <figure id="card-preview" class="card-preview" hidden>
+          <img id="card-preview-image" alt="">
+          <figcaption id="card-preview-caption">Your result card. On a phone, press and hold it to save.</figcaption>
+        </figure>
+
+        <div class="grid">
+          <div class="panel">
+            <h2 class="panel-title" id="marked-title">Your text, with the tells underlined</h2>
+            <div id="marked" class="marked" role="group" aria-labelledby="marked-title"></div>
+            <div id="marked-after-block" class="marked-after" hidden>
+              <h2 class="panel-title" id="marked-after-title">The rewrite</h2>
+              <div id="marked-after" class="marked" role="group" aria-labelledby="marked-after-title"></div>
+            </div>
+            <p id="why" class="why" aria-live="polite">Tap or hover an underline to see why it was flagged.</p>
+          </div>
+          <div class="panel">
+            <h2 class="panel-title">What it found</h2>
+            <ul id="tells" class="tells"></ul>
+            <p id="no-tells" class="no-tells" hidden>No chatbot habits found. This reads like you.</p>
+            <div id="tells-after-block" class="tells-after" hidden>
+              <h2 class="panel-title">Still in the rewrite</h2>
+              <ul id="tells-after" class="tells"></ul>
+              <p id="no-tells-after" class="no-tells" hidden>None. The rewrite reads clean.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap about" aria-labelledby="about-title">
+      <h2 id="about-title">What this is, and what it isn't</h2>
+      <div class="about-grid">
+        <div>
+          <h3>It is a style check</h3>
+          <p>Chatbots have habits: the same stock phrases, a claim knocked down so the next one sounds like a reveal, an emoji on every bullet, a pile of hashtags at the end. Readers have learned to spot them. Deslop points them out so you can fix them before you post.</p>
+        </div>
+        <div>
+          <h3>It is not an AI detector</h3>
+          <p>A score cannot prove who wrote something, and people write these patterns too. Use it to edit your own drafts, not to judge someone else's. It will not help anyone pass an AI detector, and it does not try to.</p>
+        </div>
+        <div>
+          <h3>Your text stays with you</h3>
+          <p><strong>Your text never leaves this page. No account, no tracking.</strong> The check runs in your browser, and the page is built so it cannot send anything out.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap pro" aria-labelledby="pro-title">
+      <div class="panel pro-panel">
+        <h2 id="pro-title">Deslop Pro</h2>
+        <p>One-click rewriting anywhere you write, in your own voice. No chatbot to copy and paste into, and no API key to set up.</p>
+        <form id="waitlist" class="waitlist" method="post" novalidate>
+          <label for="waitlist-email" class="field-label">Email for the waitlist</label>
+          <div class="waitlist-row">
+            <input id="waitlist-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required disabled>
+            <button type="submit" class="button button-primary" disabled>Join the waitlist</button>
+          </div>
+          <p class="hint" id="waitlist-note">Waitlist opens soon.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Deslop checks writing style in your browser. It does not store, send or learn from your text.</p>
+    <p><a id="repo" hidden>Source code</a></p>
+  </footer>
+  <noscript><p class="wrap noscript">Deslop needs JavaScript to check your text. It still runs entirely on this page.</p></noscript>
+</body>
+</html>
