@@ -39,7 +39,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "npm run build && node scripts/eval.mjs",
-    "schema": "npm run build && node scripts/gen-schema.mjs"
+    "schema": "npm run build && node scripts/gen-schema.mjs",
+    "docs:rules": "npm run build && node scripts/gen-rules-doc.mjs"
   },
   "keywords": [
     "ai-slop",

@@ -1,0 +1,96 @@
+# Privacy
+
+Deslop has no telemetry, no account and no server of its own. Checking text, scoring it and showing the underlines all happen on your machine. Text leaves your machine only when you ask for a rewrite, and then it goes to a service you chose.
+
+This page says exactly what leaves your machine, when, and where it goes, for each way of using Deslop. It describes the code in this repository; nothing here is published yet.
+
+## Summary
+
+| Surface | What leaves your machine | When | Where it goes |
+| --- | --- | --- | --- |
+| Terminal, checking | Nothing | Never | Nowhere |
+| Terminal, rewriting | Flagged passages and their paragraphs, or the whole document with `--full` | After you answer yes or review, or pass `--fix` or `--dry-run` | The model provider you configured |
+| Chrome extension | A follow-up message in the chat you are looking at | When you click the Deslop button | That chatbot's own service, as any message you type would |
+| Web page | Nothing | Never | Nowhere |
+| MCP server | Nothing from Deslop itself | Never | Nowhere; your MCP host decides what its model sees |
+| GitHub Action | A comment with scores and flagged passages, and a SARIF report if you turn it on | On each pull request run | GitHub, with the workflow's token |
+
+Running `npx prose-deslop` for the first time downloads the package from the npm registry, as any `npx` command does. That download sends none of your text.
+
+## Terminal: checking
+
+`prose-deslop`, `prose-deslop score`, `--json` and `--sarif` read your files, check them and print the result. They make no network requests. The JSON and SARIF reports never prompt and never call a model, even with an API key set. The test suite replaces the network with a stub that fails on any call while checking, so a change that adds one would break the tests.
+
+## Terminal: rewriting
+
+A model is called only in these cases:
+
+- you answer yes or review at the "Deslop it?" question;
+- you pass `--fix`, or use the `fix` command;
+- you pass `--dry-run`, which asks the model for rewrites so it can show them, and then writes and records nothing.
+
+`--no-model` turns model calls off completely; you still get the automatic fixes.
+
+What is sent, in one request per batch of up to six passages:
+
+- each passage to rewrite: the flagged sentence or sentences, a heading, or a list item;
+- for sentences inside a paragraph, that whole paragraph, marked as read-only context;
+- the plain-words name of each pattern found in the passage and the flagged words;
+- fixed instructions: remove those patterns and keep every fact, number, name, link and code span.
+
+With `--full`, or `"mode": "full"` in the config, the whole document is sent instead.
+
+Where it goes is the one provider Deslop picked from your flags, your config and your environment: Anthropic (`api.anthropic.com`), OpenAI (`api.openai.com`), Google Gemini (`generativelanguage.googleapis.com`), or the address in `DESLOP_BASE_URL` or `fix.baseUrl`. A local model at a `localhost` address never leaves your machine. Each provider handles what you send under its own terms.
+
+Your API key is read from an environment variable when the request is made. It goes only in the request header to that provider. It is never written to the config, the feedback log, the output or an error message, and the config refuses a value that looks like a key.
+
+## The feedback log
+
+When you apply rewrites in the terminal, Deslop appends one line per rewrite to a local file, by default `.deslop/feedback.jsonl` in the folder of your config file (or the current folder when there is no config). Its purpose is to let you, and nobody else, see which rewrites you kept.
+
+Each line records:
+
+- the time, a random id, the Deslop version and a fingerprint of the rule settings;
+- the file path, relative to that folder, the language and whether it is Markdown or plain text;
+- the original passage, the model's rewrite, the text you kept, and your decision (accepted, rejected or edited);
+- up to 300 characters of the text before and after the passage;
+- which rules fired and on which words;
+- the provider and model names, the guard results and the scores before and after.
+
+It never records your API key. A line is written when you accept, reject or edit a rewrite in review, and for each rewrite applied by yes or `--fix`, which are recorded as accepted. `--dry-run` writes nothing, and neither do automatic fixes on their own.
+
+When Deslop creates the `.deslop` folder, it puts a `.gitignore` containing `*` inside, so git leaves the log out of your commits unless you change that.
+
+To turn the log off, add this to your config:
+
+```json
+{ "feedback": { "enabled": false } }
+```
+
+To delete it, delete the file, or the whole `.deslop` folder. Nothing else keeps a copy.
+
+## Chrome extension
+
+The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`, and asks for no other site and no permission besides local storage.
+
+- Checking: the extension reads each reply on the page and checks it inside your browser. It makes no network requests of its own, and its pages are locked down so they cannot make any.
+- The Deslop button: when you click it, the extension types a follow-up message into that chat's message box and sends it, asking the chatbot for a cleaner rewrite of its last reply. The message contains the flagged passages and the instructions. It goes to the chatbot's service under your own account, like any message you type there. The first click asks you to confirm. Nothing is sent unless you click.
+- Ratings: the thumbs up and down after a rewrite save the reply and the rewrite to the extension's local storage in your browser, in the same format as the terminal's feedback log. The toolbar popup can export them as a file. They are never uploaded. Removing the extension deletes them.
+- Settings: the extension also stores which sites you switched it off on and whether you have confirmed the first-click note.
+- The waitlist link in the popup opens a web page in a new tab. The extension sends nothing to it.
+
+## Web page
+
+The paste-and-score page (`site/` in this repository) checks your text with code that runs in the page. Its content security policy forbids network connections and form submissions, so the page cannot send what you paste anywhere. "Copy deslop prompt" puts a prompt on your clipboard for you to paste into a chatbot yourself, and "Copy result as image" draws the card in your browser.
+
+## MCP server
+
+`prose-deslop-mcp` makes no network calls and needs no API key. It reads a file only when your MCP host passes a path, and `deslop_verify` appends to the same local feedback log when the host passes a decision. The rewriting is done by your host's model, so what that model sees is up to the host. See [MCP](mcp.md).
+
+## GitHub Action
+
+The action runs on GitHub's machines inside your workflow. It downloads `prose-deslop` from npm, checks the prose files a pull request changes, and uses the workflow's token to post or update one comment on the pull request. The comment shows each file's score and its top findings, which quote the flagged words from your files. With `sarif: true` it also uploads a SARIF report, with the same findings, to GitHub code scanning. It never calls a model. See [GitHub Action](github-action.md).
+
+## Questions
+
+Open an issue at REPO_URL.
