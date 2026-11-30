@@ -23,13 +23,15 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "schema.json"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "npm run build && node scripts/eval.mjs"
+    "eval": "npm run build && node scripts/eval.mjs",
+    "schema": "npm run build && node scripts/gen-schema.mjs"
   },
   "keywords": [
     "ai-slop",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // @ts-ignore -- plain .mjs script without type declarations
-import { confusion, isFlagged, passage, ratio, ruleStats, splitOf } from '../../scripts/eval.mjs';
+import { CLEAN_MAX, confusion, distribution, isFlagged, passage, percentile, ratio, ruleStats, splitOf } from '../../scripts/eval.mjs';
+import { BANDS } from '../../src/core/score.js';
 
 describe('splitOf', () => {
   it('puts numbers divisible by 3 in held-out and the rest in dev', () => {
@@ -44,9 +45,39 @@ describe('confusion', () => {
 });
 
 describe('isFlagged', () => {
-  it('flags a document with at least one finding', () => {
-    expect(isFlagged({ findings: [] })).toBe(false);
-    expect(isFlagged({ findings: [{ ruleId: 'x' }] })).toBe(true);
+  it('flags a document whose score is above the clean band', () => {
+    expect(isFlagged({ findings: [], score: { value: 0 } })).toBe(false);
+    expect(isFlagged({ findings: [{ ruleId: 'x' }], score: { value: 15 } })).toBe(false);
+    expect(isFlagged({ findings: [{ ruleId: 'x' }], score: { value: 16 } })).toBe(true);
+  });
+
+  it('uses the same boundary as the score bands', () => {
+    expect(CLEAN_MAX).toBe(BANDS.find((b) => b.band === 'clean')!.max);
+  });
+});
+
+describe('score distribution', () => {
+  it('takes nearest-rank percentiles', () => {
+    expect(percentile([], 0.5)).toBeNull();
+    expect(percentile([7], 0.9)).toBe(7);
+    expect(percentile([1, 2, 3, 4], 0.5)).toBe(2);
+    expect(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9)).toBe(9);
+  });
+
+  it('summarises values and band shares', () => {
+    const s = (value: number, band: string) => ({ value, band });
+    const d = distribution([s(50, 'sloppy'), s(0, 'clean'), s(20, 'mixed'), s(10, 'clean')]);
+    expect(d).toEqual({ docs: 4, min: 0, median: 10, p90: 50, max: 50, clean: 0.5, mixed: 0.25, sloppy: 0.25 });
+    expect(distribution([])).toEqual({
+      docs: 0,
+      min: null,
+      median: null,
+      p90: null,
+      max: null,
+      clean: null,
+      mixed: null,
+      sloppy: null,
+    });
   });
 });
 

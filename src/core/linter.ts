@@ -2,6 +2,7 @@ import { builtinRules } from '../rules/index.js';
 import { resolveRules } from './config.js';
 import { Document } from './document.js';
 import { SHORT } from './name.js';
+import { score } from './score.js';
 import type { Config, Finding, LintResult, Report, Rule } from './types.js';
 
 export interface LintOptions {
@@ -106,7 +107,12 @@ export function lint(text: string, options: LintOptions = {}): LintResult {
   }
 
   findings.sort((a, b) => a.start - b.start || a.end - b.end || (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0));
-  const result: LintResult = { findings, wordCount: doc.wordCount, sentenceCount: doc.sentences.length };
+  const result: LintResult = {
+    findings,
+    wordCount: doc.wordCount,
+    sentenceCount: doc.sentences.length,
+    score: score(findings, doc.wordCount, { rules: options.rules }),
+  };
   if (options.filePath !== undefined) result.filePath = options.filePath;
   return result;
 }

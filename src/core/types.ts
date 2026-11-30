@@ -1,4 +1,5 @@
 import type { Document } from './document.js';
+import type { Score } from './score.js';
 
 export type Severity = 'error' | 'warn';
 export type SeveritySetting = Severity | 'off';
@@ -80,10 +81,36 @@ export interface Finding extends Span {
 export type RuleSetting = SeveritySetting | [SeveritySetting, Record<string, unknown>?];
 export type Preset = 'recommended' | 'strict' | 'all' | 'none';
 
+export interface ScoreConfig {
+  /** CI gate: exit 1 when a file scores above this. `--max-score` wins. */
+  max?: number;
+}
+
+export interface ConfigOverride {
+  /** Globs relative to the config file's directory. */
+  files: string[];
+  /** Rule settings layered on top for matching files. */
+  rules: Record<string, RuleSetting>;
+}
+
+/**
+ * A config file's contents. `lint()` reads `extends`, `lang` and `rules`; the
+ * Node side (`loadConfig`, the CLI) also honours `score`, `ignore`,
+ * `overrides` and `plugins`, which need file paths.
+ */
 export interface Config {
+  /** Editor hint only; ignored. */
+  $schema?: string;
   extends?: Preset;
   lang?: string;
   rules?: Record<string, RuleSetting>;
+  score?: ScoreConfig;
+  /** Globs relative to the config file's directory; matching files are skipped. */
+  ignore?: string[];
+  /** Later entries win. */
+  overrides?: ConfigOverride[];
+  /** Paths, relative to the config file, of ES modules whose default export is a Rule or Rule[]. */
+  plugins?: string[];
 }
 
 export interface LintResult {
@@ -91,4 +118,5 @@ export interface LintResult {
   findings: Finding[];
   wordCount: number;
   sentenceCount: number;
+  score: Score;
 }

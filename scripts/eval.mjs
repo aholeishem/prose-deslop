@@ -4,7 +4,7 @@
 //   node scripts/eval.mjs                 summary tables
 //   node scripts/eval.mjs --json          the same data as JSON
 //   node scripts/eval.mjs --details <id>  every finding of rule <id> (or "all") on the human sets
-//   node scripts/eval.mjs --misses        slop documents with no findings
+//   node scripts/eval.mjs --misses        slop documents that are not flagged
 //
 // Committed sets are split by file number: NN divisible by 3 is HELD-OUT, the rest DEV.
 // Everything used for tuning (per-rule table, --details, --misses) looks at DEV only;
@@ -14,9 +14,36 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** The one place that decides whether a document counts as flagged. */
+/** Highest score in the clean band; must match BANDS in src/core/score.ts. */
+export const CLEAN_MAX = 15;
+
+/** The one place that decides whether a document counts as flagged: its score is above the clean band. */
 export function isFlagged(result) {
-  return result.findings.length > 0;
+  return result.score.value > CLEAN_MAX;
+}
+
+/** Nearest-rank percentile (p in 0..1) of an ascending list; null when empty. */
+export function percentile(sorted, p) {
+  if (sorted.length === 0) return null;
+  const rank = Math.max(1, Math.ceil(p * sorted.length));
+  return sorted[Math.min(rank, sorted.length) - 1];
+}
+
+/** Score distribution of a set: min, median, 90th percentile, max, and the share in each band. */
+export function distribution(scores) {
+  const values = scores.map((s) => s.value).sort((a, b) => a - b);
+  const n = values.length;
+  const share = (band) => ratio(scores.filter((s) => s.band === band).length, n);
+  return {
+    docs: n,
+    min: n ? values[0] : null,
+    median: percentile(values, 0.5),
+    p90: percentile(values, 0.9),
+    max: n ? values[n - 1] : null,
+    clean: share('clean'),
+    mixed: share('mixed'),
+    sloppy: share('sloppy'),
+  };
 }
 
 /** 'dev' | 'held-out' | null (null: the name does not start with two digits). */
@@ -91,7 +118,14 @@ function loadSet(lint, dir, test) {
     }
     const r = lint(text);
     const name = path.slice(dir.length + 1);
-    docs.push({ file: relative(ROOT, path), name, split: splitOf(name), wordCount: r.wordCount, findings: r.findings });
+    docs.push({
+      file: relative(ROOT, path),
+      name,
+      split: splitOf(name),
+      wordCount: r.wordCount,
+      findings: r.findings,
+      score: r.score,
+    });
   }
   return docs;
 }
@@ -133,6 +167,17 @@ async function main(argv) {
   for (const split of ['dev', 'held-out']) {
     detection[split] = confusion(part(slop, split).map(isFlagged), part(clean, split).map(isFlagged));
   }
+  // Held-out sets appear here only as aggregate numbers.
+  const scoreSets = {
+    'machine (dev)': part(slop, 'dev'),
+    'clean (dev)': part(clean, 'dev'),
+    'human corpus': corpus,
+    'machine (held-out)': part(slop, 'held-out'),
+    'clean (held-out)': part(clean, 'held-out'),
+  };
+  const scores = Object.fromEntries(
+    Object.entries(scoreSets).map(([k, docs]) => [k, distribution(docs.map((d) => d.score))]),
+  );
   const sets = { 'slop (dev)': part(slop, 'dev'), 'clean (dev)': part(clean, 'dev'), 'human corpus': corpus };
   const perRule = Object.fromEntries(Object.entries(sets).map(([k, docs]) => [k, ruleStats(docs, ruleIds)]));
   const totals = {};
@@ -154,22 +199,34 @@ async function main(argv) {
       }
     }
   }
-  const missRows = misses ? part(slop, 'dev').filter((d) => !isFlagged(d)).map((d) => ({ file: d.file, words: d.wordCount })) : [];
+  const missRows = misses
+    ? part(slop, 'dev')
+        .filter((d) => !isFlagged(d))
+        .map((d) => ({ file: d.file, words: d.wordCount, score: d.score.value }))
+    : [];
 
   if (json) {
-    const out = { detection, perRule, totals };
+    const out = { detection, scores, perRule, totals };
     if (details) out.details = detailRows;
     if (misses) out.misses = missRows;
     console.log(JSON.stringify(out, null, 2));
     return;
   }
 
-  console.log('Document-level detection (flagged = isFlagged: at least one finding)\n');
+  console.log(`Document-level detection (flagged = isFlagged: slop score above ${CLEAN_MAX}, the clean band)\n`);
   const detRows = [['split', 'TP', 'FP', 'FN', 'TN', 'precision', 'recall']];
   for (const [split, c] of Object.entries(detection)) {
     detRows.push([split, c.tp, c.fp, c.fn, c.tn, fmtPct(c.precision), fmtPct(c.recall)]);
   }
   console.log(table(detRows));
+
+  console.log('\nSlop score distribution (0-15 clean, 16-40 mixed, 41+ sloppy)\n');
+  const scoreRows = [['set', 'docs', 'min', 'median', 'p90', 'max', 'clean', 'mixed', 'sloppy']];
+  const fmtInt = (x) => (x === null ? 'n/a' : x);
+  for (const [k, d] of Object.entries(scores)) {
+    scoreRows.push([k, d.docs, fmtInt(d.min), fmtInt(d.median), fmtInt(d.p90), fmtInt(d.max), fmtPct(d.clean), fmtPct(d.mixed), fmtPct(d.sloppy)]);
+  }
+  console.log(table(scoreRows));
 
   console.log('\nPer rule: documents hit, share of documents, findings per 1,000 words\n');
   const setNames = Object.keys(sets);
@@ -195,8 +252,8 @@ async function main(argv) {
     }
   }
   if (misses) {
-    console.log(`\nSlop (dev) documents with no findings: ${missRows.length}\n`);
-    for (const r of missRows) console.log(`${r.file}  (${r.words} words)`);
+    console.log(`\nSlop (dev) documents not flagged (score ${CLEAN_MAX} or less): ${missRows.length}\n`);
+    for (const r of missRows) console.log(`${r.file}  (${r.words} words, score ${r.score})`);
   }
 
   const t = (k) => `${k} ${totals[k].docs} docs / ${totals[k].words} words`;

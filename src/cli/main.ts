@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { lint } from '../core/linter.js';
 import { NAME } from '../core/name.js';
-import type { LintResult } from '../core/types.js';
+import type { Config, LintResult, Rule } from '../core/types.js';
 import { formatJson } from '../formatters/json.js';
 import { formatPretty } from '../formatters/pretty.js';
+import { ConfigResolver, configForFile, isIgnored } from '../node/config.js';
 import { expandInputs, readStdin, readVersion } from '../node/files.js';
 
 export interface RunIO {
@@ -30,20 +31,41 @@ export interface RunResult {
   stderr: string;
 }
 
-const USAGE = `Usage: ${NAME} <files|globs|->
+const USAGE = `Usage: ${NAME} [score] <files|globs|->
 
 Finds AI slop in prose: stock phrases, filler, and other tells.
 Reads Markdown or plain text files, directories, globs, or stdin ("-").
+Each file gets a slop score from 0 to 100: 0-15 clean, 16-40 mixed, 41+ sloppy.
+
+Commands:
+  score                  print only the score of each file ("<score><tab><file>")
 
 Options:
   --json                 print a JSON report
   --format pretty|json   output format (default: pretty)
+  --max-score <n>        exit 1 when any file scores above n
   --max-warnings <n>     exit 1 when there are more than n warnings
   --lang <code>          language of the text (default: en)
+  --config <path>        use this config file instead of looking for one
+  --no-config            ignore config files
   --no-color             plain output without colour
   -h, --help             show this help
   -v, --version          show the version
 `;
+
+function wholeNumber(flag: string, value: string, max = Infinity): number {
+  const n = Number(value);
+  if (value.trim() === '' || !Number.isInteger(n) || n < 0 || n > max) {
+    throw new Error(`${flag} needs a whole number${max === Infinity ? '' : ` from 0 to ${max}`}, got "${value}".`);
+  }
+  return n;
+}
+
+interface Target {
+  result: LintResult;
+  /** The score gate that applies to this file, if any. */
+  maxScore?: number;
+}
 
 export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
   const cwd = io.cwd ?? process.cwd();
@@ -57,6 +79,9 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
         json: { type: 'boolean' },
         format: { type: 'string' },
         'max-warnings': { type: 'string' },
+        'max-score': { type: 'string' },
+        config: { type: 'string' },
+        'no-config': { type: 'boolean' },
         lang: { type: 'string' },
         'no-color': { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -71,40 +96,75 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
     if (format !== 'pretty' && format !== 'json') {
       throw new Error(`Unknown format "${format}"; use "pretty" or "json".`);
     }
-    let maxWarnings: number | undefined;
-    if (values['max-warnings'] !== undefined) {
-      maxWarnings = Number(values['max-warnings']);
-      if (!Number.isInteger(maxWarnings) || maxWarnings < 0) {
-        throw new Error(`--max-warnings needs a whole number, got "${values['max-warnings']}".`);
-      }
+    const maxWarnings =
+      values['max-warnings'] === undefined ? undefined : wholeNumber('--max-warnings', values['max-warnings']);
+    const cliMaxScore =
+      values['max-score'] === undefined ? undefined : wholeNumber('--max-score', values['max-score'], 100);
+    if (values.config !== undefined && values['no-config']) {
+      throw new Error('Use either --config or --no-config, not both.');
     }
 
     const inputs = [...positionals];
-    if (inputs[0] === 'check' && !existsSync(path.resolve(cwd, 'check'))) inputs.shift();
+    let scoreOnly = false;
+    if ((inputs[0] === 'check' || inputs[0] === 'score') && !existsSync(path.resolve(cwd, inputs[0]))) {
+      scoreOnly = inputs.shift() === 'score';
+    }
 
+    const resolver = new ConfigResolver({ explicit: values.config, disabled: values['no-config'], cwd });
     const getStdin = async () => io.stdin ?? (io.readStdin ? await io.readStdin() : '');
-    const results: LintResult[] = [];
-    const lintOptions = { lang: values.lang };
+    const targets: Target[] = [];
+    const notes: string[] = [];
+
+    const lintWith = (text: string, loaded: { config: Config; plugins: Rule[] } | undefined, filePath?: string) => {
+      const config = loaded?.config;
+      const result = lint(text, { config, rules: loaded?.plugins, lang: values.lang, filePath });
+      targets.push({ result, maxScore: cliMaxScore ?? config?.score?.max });
+    };
+    const lintStdin = async () => {
+      // Stdin has no path, so discovery starts from the current directory.
+      const loaded = await resolver.forDirectory(cwd);
+      lintWith(await getStdin(), loaded && { config: loaded.config, plugins: loaded.plugins });
+    };
 
     if (inputs.length === 0) {
       if (io.isTTY) return { code: 2, stdout: '', stderr: USAGE };
-      results.push(lint(await getStdin(), lintOptions));
+      await lintStdin();
     } else {
-      const files = await expandInputs(
-        inputs.filter((i) => i !== '-'),
-        cwd,
+      const patterns = inputs.filter((i) => i !== '-');
+      const files = await expandInputs(patterns, cwd);
+      // Files named on the command line, as opposed to found by a glob or a directory walk.
+      const named = new Set(
+        patterns
+          .filter((p) => !/[*?[{]/.test(p))
+          .map((p) => path.resolve(cwd, p))
+          .filter((abs) => {
+            try {
+              return statSync(abs).isFile();
+            } catch {
+              return false;
+            }
+          }),
       );
-      if (inputs.includes('-')) results.push(lint(await getStdin(), lintOptions));
+      if (inputs.includes('-')) await lintStdin();
       for (const file of files) {
+        const abs = path.resolve(cwd, file);
+        const loaded = await resolver.forFile(abs);
+        if (loaded && isIgnored(loaded, abs)) {
+          if (named.has(abs)) notes.push(`Skipped "${file}": it matches "ignore" in ${path.relative(cwd, loaded.path) || loaded.path}.`);
+          continue;
+        }
         let text: string;
         try {
-          text = await readFile(path.resolve(cwd, file), 'utf8');
+          text = await readFile(abs, 'utf8');
         } catch {
           throw new Error(`Cannot read "${file}".`);
         }
-        results.push(lint(text, { ...lintOptions, filePath: file }));
+        lintWith(text, loaded && { config: configForFile(loaded, abs), plugins: loaded.plugins }, file);
       }
     }
+    const results = targets.map((t) => t.result);
+    const stderr = notes.map((n) => `${NAME}: ${n}\n`).join('');
+    const overGate = targets.some((t) => t.maxScore !== undefined && t.result.score.value > t.maxScore);
 
     let errors = 0;
     let warnings = 0;
@@ -113,6 +173,15 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
         if (f.severity === 'error') errors++;
         else warnings++;
       }
+    }
+
+    if (scoreOnly && format === 'pretty') {
+      const lonelyStdin = results.length === 1 && results[0]!.filePath === undefined;
+      const stdout = lonelyStdin
+        ? `${results[0]!.score.value}\n`
+        : results.map((r) => `${r.score.value}\t${r.filePath ?? '-'}\n`).join('');
+      // Only the score decides the exit code here.
+      return { code: overGate ? 1 : 0, stdout, stderr };
     }
 
     let stdout: string;
@@ -124,11 +193,12 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
         !values['no-color'] && (force || (!env.NO_COLOR && Boolean(io.stdoutIsTTY)));
       stdout = formatPretty(results, { color });
     }
-    const code = errors > 0 || (maxWarnings !== undefined && warnings > maxWarnings) ? 1 : 0;
-    return { code, stdout, stderr: '' };
+    const code = errors > 0 || overGate || (maxWarnings !== undefined && warnings > maxWarnings) ? 1 : 0;
+    return { code, stdout, stderr };
   } catch (error) {
     // Usage errors, ConfigError, unreadable input and runtime failures all exit 2 with one line.
-    const message = error instanceof Error ? error.message : String(error);
+    // Node's parseArgs can explain itself over several lines; the first one says what went wrong.
+    const message = (error instanceof Error ? error.message : String(error)).split('\n')[0];
     return { code: 2, stdout: '', stderr: `${NAME}: ${message}\n` };
   }
 }

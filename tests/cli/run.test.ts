@@ -34,13 +34,18 @@ describe('run', () => {
 
   it('exits 0 for clean files and says so', async () => {
     const r = await run(['clean.md'], io());
-    expect(r).toEqual({ code: 0, stdout: 'No slop found in 1 file.\n', stderr: '' });
+    // A single file always shows its score, even with nothing found.
+    expect(r).toEqual({
+      code: 0,
+      stdout: 'clean.md    slop score 0/100 (clean, too short to score reliably)\n\nNo slop found in 1 file.\n',
+      stderr: '',
+    });
   });
 
   it('exits 0 with warnings only, and 1 over --max-warnings', async () => {
     const r = await run(['warn.md'], io());
     expect(r.code).toBe(0);
-    expect(r.stdout).toContain('warn.md\n');
+    expect(r.stdout).toContain('warn.md    slop score ');
     expect(r.stdout).toContain('2 problems (0 errors, 2 warnings) in 1 file');
     expect((await run(['warn.md', '--max-warnings', '2'], io())).code).toBe(0);
     expect((await run(['warn.md', '--max-warnings', '1'], io())).code).toBe(1);
@@ -103,7 +108,7 @@ describe('run', () => {
     await writeFile(path.join(dir, 'check'), 'delve');
     try {
       const r = await run(['check'], io());
-      expect(r.stdout).toContain('check\n');
+      expect(r.stdout).toContain('check    slop score ');
     } finally {
       await rm(path.join(dir, 'check'));
     }

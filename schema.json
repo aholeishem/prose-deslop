@@ -1,0 +1,1049 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/prose-deslop/schema.json",
+  "title": "prose-deslop config",
+  "description": "Config for .deslop.json and deslop.config.json. Unknown keys are errors.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Editor hint; ignored."
+    },
+    "extends": {
+      "enum": [
+        "recommended",
+        "strict",
+        "all",
+        "none"
+      ],
+      "default": "recommended",
+      "description": "Preset to start from."
+    },
+    "lang": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$",
+      "description": "Language code, e.g. \"en\"."
+    },
+    "rules": {
+      "type": "object",
+      "description": "Rule settings by rule id: a severity, or [severity, options].",
+      "properties": {
+        "stock-phrases": {
+          "description": "Clichés and buzzwords that chatbots overuse. Default: error.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "filler-openers": {
+          "description": "Praise or throat-clearing at the start of a text (\"Great question!\"). Default: error.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "contrast-construction": {
+          "description": "\"It's not X, it's Y\" and \"not only X but also Y\", when they show up as a habit. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "em-dash-density": {
+          "description": "Far more em dashes than even heavy human users of them write. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "hedging-stacks": {
+          "description": "Two hedges on one claim (\"may potentially\"). Default: off.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "filler-closers": {
+          "description": "A chatbot sign-off at the end of a text (\"Let me know if you want me to adjust the tone.\"). Default: error.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "empty-intensifiers": {
+          "description": "Words like \"truly\", \"incredibly\" and \"deeply\" piled onto a text. Default: off.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "excessive-bold": {
+          "description": "Bold used as decoration instead of for the one thing a reader must not miss. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "emoji-bullets": {
+          "description": "Lists, headings or lines that each start (or end) with an emoji. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "hashtag-stacking": {
+          "description": "A pile of hashtags, usually on the last line of a post. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "title-case-headings": {
+          "description": "Headings With Every Word Capitalised, where most modern writing uses sentence case. Default: off.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "rule-of-three": {
+          "description": "Lists of exactly three short items (\"fast, simple, and reliable\"), again and again. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "repetitive-openers": {
+          "description": "Several sentences close together that start with the same word or two. Default: off.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "uniform-sentence-length": {
+          "description": "A long stretch of sentences that are all about the same length. Default: off.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        },
+        "vague-abstractions": {
+          "description": "Sentences built from abstract nouns (\"growth\", \"impact\", \"innovation\") with nothing concrete in them. Default: warn.",
+          "anyOf": [
+            {
+              "enum": [
+                "error",
+                "warn",
+                "off"
+              ]
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "description": "Rule options."
+                }
+              ],
+              "items": false,
+              "minItems": 1
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "description": "A rule from a plugin.",
+        "anyOf": [
+          {
+            "enum": [
+              "error",
+              "warn",
+              "off"
+            ]
+          },
+          {
+            "type": "array",
+            "prefixItems": [
+              {
+                "enum": [
+                  "error",
+                  "warn",
+                  "off"
+                ]
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "items": false,
+            "minItems": 1
+          }
+        ]
+      }
+    },
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Exit 1 when a file scores above this. --max-score on the command line wins."
+        }
+      }
+    },
+    "ignore": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Globs relative to this file's directory; matching files are skipped."
+    },
+    "overrides": {
+      "type": "array",
+      "description": "Rule settings for matching files, layered on top in order; later entries win.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "files",
+          "rules"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Globs relative to this file's directory."
+          },
+          "rules": {
+            "type": "object",
+            "description": "Rule settings by rule id: a severity, or [severity, options].",
+            "properties": {
+              "stock-phrases": {
+                "description": "Clichés and buzzwords that chatbots overuse. Default: error.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "filler-openers": {
+                "description": "Praise or throat-clearing at the start of a text (\"Great question!\"). Default: error.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "contrast-construction": {
+                "description": "\"It's not X, it's Y\" and \"not only X but also Y\", when they show up as a habit. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "em-dash-density": {
+                "description": "Far more em dashes than even heavy human users of them write. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "hedging-stacks": {
+                "description": "Two hedges on one claim (\"may potentially\"). Default: off.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "filler-closers": {
+                "description": "A chatbot sign-off at the end of a text (\"Let me know if you want me to adjust the tone.\"). Default: error.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "empty-intensifiers": {
+                "description": "Words like \"truly\", \"incredibly\" and \"deeply\" piled onto a text. Default: off.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "excessive-bold": {
+                "description": "Bold used as decoration instead of for the one thing a reader must not miss. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "emoji-bullets": {
+                "description": "Lists, headings or lines that each start (or end) with an emoji. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "hashtag-stacking": {
+                "description": "A pile of hashtags, usually on the last line of a post. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "title-case-headings": {
+                "description": "Headings With Every Word Capitalised, where most modern writing uses sentence case. Default: off.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "rule-of-three": {
+                "description": "Lists of exactly three short items (\"fast, simple, and reliable\"), again and again. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "repetitive-openers": {
+                "description": "Several sentences close together that start with the same word or two. Default: off.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "uniform-sentence-length": {
+                "description": "A long stretch of sentences that are all about the same length. Default: off.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              },
+              "vague-abstractions": {
+                "description": "Sentences built from abstract nouns (\"growth\", \"impact\", \"innovation\") with nothing concrete in them. Default: warn.",
+                "anyOf": [
+                  {
+                    "enum": [
+                      "error",
+                      "warn",
+                      "off"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          "error",
+                          "warn",
+                          "off"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Rule options."
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 1
+                  }
+                ]
+              }
+            },
+            "additionalProperties": {
+              "description": "A rule from a plugin.",
+              "anyOf": [
+                {
+                  "enum": [
+                    "error",
+                    "warn",
+                    "off"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "enum": [
+                        "error",
+                        "warn",
+                        "off"
+                      ]
+                    },
+                    {
+                      "type": "object"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 1
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Paths, relative to this file, of ES modules whose default export is a rule or a list of rules."
+    }
+  }
+}

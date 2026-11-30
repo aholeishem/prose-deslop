@@ -25,7 +25,7 @@ export const emDashDensity = defineRule<EmDashDensityOptions>({
       'Some chatbots scatter em dashes through every paragraph, and a page this full of them reads as generated even to readers who like dashes.',
     languages: ['en'],
     fixable: false,
-    weight: 2,
+    weight: 1,
     defaultOptions: { minCount: 4, maxPer1000Words: 15 },
   },
   check(doc, ctx) {

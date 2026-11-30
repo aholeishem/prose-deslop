@@ -102,7 +102,7 @@ export const excessiveBold = defineRule<ExcessiveBoldOptions>({
       'Chatbots bold a phrase in every line and open every bullet with a bold label, so nothing stands out and the page looks generated.',
     languages: '*',
     fixable: false,
-    weight: 2,
+    weight: 1,
     defaultOptions: { maxPer1000Words: 15, minCount: 5, maxPerParagraph: 3, minLeadIns: 3 },
   },
   check(doc, ctx) {

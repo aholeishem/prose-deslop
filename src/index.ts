@@ -12,7 +12,9 @@ export {
   oneLine,
 } from './core/rule-helpers.js';
 export type { Hit } from './core/rule-helpers.js';
-export { ConfigError, resolveRules } from './core/config.js';
+export { score, bandOf, BANDS, SCORE_K, SCORE_CAP, SCORE_MIN_WORDS, LOW_CONFIDENCE_WORDS } from './core/score.js';
+export type { Score, ScoreBand, ScoreOptions } from './core/score.js';
+export { ConfigError, resolveRules, validateConfig } from './core/config.js';
 export type { ActiveRule } from './core/config.js';
 export { builtinRules } from './rules/index.js';
 export { NAME } from './core/name.js';

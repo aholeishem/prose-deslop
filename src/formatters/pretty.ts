@@ -1,3 +1,4 @@
+import type { Score } from '../core/score.js';
 import type { Finding, LintResult } from '../core/types.js';
 
 export interface PrettyOptions {
@@ -8,7 +9,13 @@ const PASSAGE_WIDTH = 44;
 
 function ansi(enabled: boolean) {
   const wrap = (code: number) => (s: string) => (enabled ? `\x1b[${code}m${s}\x1b[0m` : s);
-  return { red: wrap(31), yellow: wrap(33), dim: wrap(2), bold: wrap(1) };
+  return { red: wrap(31), yellow: wrap(33), green: wrap(32), dim: wrap(2), bold: wrap(1) };
+}
+
+/** "slop score 62/100 (sloppy)", with a plain warning when the text is too short to judge. */
+export function describeScore(score: Score): string {
+  const note = score.lowConfidence ? ', too short to score reliably' : '';
+  return `slop score ${score.value}/100 (${score.band}${note})`;
 }
 
 function plural(n: number, word: string): string {
@@ -28,11 +35,21 @@ export function formatPretty(results: LintResult[], options: PrettyOptions): str
   let warnings = 0;
   let filesWithFindings = 0;
 
+  const paintBand = (s: Score) => (s.band === 'sloppy' ? c.red : s.band === 'mixed' ? c.yellow : c.green);
+  const header = (result: LintResult) => {
+    const name = c.bold(result.filePath ?? '<stdin>');
+    return result.score ? `${name}    ${paintBand(result.score)(describeScore(result.score))}` : name;
+  };
+
   for (const result of results) {
-    if (result.findings.length === 0) continue;
+    if (result.findings.length === 0) {
+      // A single file always gets its score, even a clean one.
+      if (results.length === 1) lines.push(header(result));
+      continue;
+    }
     filesWithFindings++;
     if (lines.length > 0) lines.push('');
-    lines.push(c.bold(result.filePath ?? '<stdin>'));
+    lines.push(header(result));
     const rows = result.findings.map((f) => ({ f, pos: `${f.line}:${f.column}`, text: passage(f) }));
     const posWidth = Math.max(...rows.map((r) => r.pos.length));
     const textWidth = Math.max(...rows.map((r) => r.text.length));
@@ -45,7 +62,8 @@ export function formatPretty(results: LintResult[], options: PrettyOptions): str
   }
 
   if (filesWithFindings === 0) {
-    return `No slop found in ${plural(results.length, 'file')}.\n`;
+    const none = `No slop found in ${plural(results.length, 'file')}.`;
+    return lines.length > 0 ? `${lines.join('\n')}\n\n${none}\n` : `${none}\n`;
   }
   const total = errors + warnings;
   const footer =

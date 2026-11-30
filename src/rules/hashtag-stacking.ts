@@ -29,7 +29,7 @@ export const hashtagStacking = defineRule<HashtagStackingOptions>({
       'A row of hashtags at the end of a post is a template habit; one or two well-chosen tags read as written by a person.',
     languages: '*',
     fixable: false,
-    weight: 2,
+    weight: 1,
     defaultOptions: { minRun: 3 },
   },
   check(doc, ctx) {

@@ -1,4 +1,4 @@
-import type { Config, Rule, Severity, SeveritySetting } from './types.js';
+import type { Config, Preset, Rule, RuleSetting, Severity, SeveritySetting } from './types.js';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -63,4 +63,93 @@ export function resolveRules(config: Config, registry: readonly Rule[]): ActiveR
     });
   }
   return active;
+}
+
+const CONFIG_KEYS = ['$schema', 'extends', 'lang', 'rules', 'score', 'ignore', 'overrides', 'plugins'];
+
+const typeName = (value: unknown): string =>
+  value === null ? 'null' : Array.isArray(value) ? 'an array' : typeof value === 'object' ? 'an object' : typeof value;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function checkStrings(value: unknown, where: string): string[] {
+  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || v.trim() === '')) {
+    throw new ConfigError(`"${where}" must be a list of non-empty strings, got ${typeName(value)}.`);
+  }
+  return value as string[];
+}
+
+function checkRules(value: unknown, where: string, preset: Preset | undefined, registry: readonly Rule[]) {
+  if (!isPlainObject(value)) throw new ConfigError(`"${where}" must be an object, got ${typeName(value)}.`);
+  // resolveRules names the unknown rule or the bad severity.
+  resolveRules({ extends: preset, rules: value as Record<string, RuleSetting> }, registry);
+  return value as Record<string, RuleSetting>;
+}
+
+/**
+ * Check a parsed config file and return it typed. Throws ConfigError with one
+ * plain sentence on the first problem: an unknown key, a wrong type, an
+ * unknown rule id or preset, or a bad severity. `registry` must include any
+ * plugin rules so their ids are accepted.
+ */
+export function validateConfig(raw: unknown, registry: readonly Rule[]): Config {
+  if (!isPlainObject(raw)) throw new ConfigError(`The config must be an object, got ${typeName(raw)}.`);
+  for (const key of Object.keys(raw)) {
+    if (!CONFIG_KEYS.includes(key)) {
+      throw new ConfigError(`Unknown key "${key}"; allowed keys are ${CONFIG_KEYS.slice(1).map((k) => `"${k}"`).join(', ')}.`);
+    }
+  }
+  const config: Config = {};
+  if (raw.extends !== undefined) {
+    if (typeof raw.extends !== 'string' || !PRESETS.includes(raw.extends)) {
+      throw new ConfigError(
+        `Unknown preset ${JSON.stringify(raw.extends)}; use one of ${PRESETS.map((p) => `"${p}"`).join(', ')}.`,
+      );
+    }
+    config.extends = raw.extends as Preset;
+  }
+  if (raw.lang !== undefined) {
+    if (typeof raw.lang !== 'string' || !/^[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*$/.test(raw.lang)) {
+      throw new ConfigError(`"lang" must be a language code such as "en", got ${JSON.stringify(raw.lang)}.`);
+    }
+    config.lang = raw.lang;
+  }
+  if (raw.rules !== undefined) config.rules = checkRules(raw.rules, 'rules', config.extends, registry);
+  if (raw.score !== undefined) {
+    if (!isPlainObject(raw.score)) throw new ConfigError(`"score" must be an object, got ${typeName(raw.score)}.`);
+    for (const key of Object.keys(raw.score)) {
+      if (key !== 'max') throw new ConfigError(`Unknown key "score.${key}"; the only one is "max".`);
+    }
+    const max = raw.score.max;
+    if (max !== undefined && (typeof max !== 'number' || !Number.isInteger(max) || max < 0 || max > 100)) {
+      throw new ConfigError(`"score.max" must be a whole number from 0 to 100, got ${JSON.stringify(max)}.`);
+    }
+    config.score = max === undefined ? {} : { max };
+  }
+  if (raw.ignore !== undefined) config.ignore = checkStrings(raw.ignore, 'ignore');
+  if (raw.plugins !== undefined) config.plugins = checkStrings(raw.plugins, 'plugins');
+  if (raw.overrides !== undefined) {
+    if (!Array.isArray(raw.overrides)) {
+      throw new ConfigError(`"overrides" must be a list, got ${typeName(raw.overrides)}.`);
+    }
+    config.overrides = raw.overrides.map((entry: unknown, i) => {
+      const where = `overrides[${i}]`;
+      if (!isPlainObject(entry)) throw new ConfigError(`"${where}" must be an object, got ${typeName(entry)}.`);
+      for (const key of Object.keys(entry)) {
+        if (key !== 'files' && key !== 'rules') {
+          throw new ConfigError(`Unknown key "${where}.${key}"; use "files" and "rules".`);
+        }
+      }
+      if (entry.files === undefined || entry.rules === undefined) {
+        throw new ConfigError(`"${where}" needs both "files" and "rules".`);
+      }
+      return {
+        files: checkStrings(entry.files, `${where}.files`),
+        rules: checkRules(entry.rules, `${where}.rules`, config.extends, registry),
+      };
+    });
+  }
+  return config;
 }
