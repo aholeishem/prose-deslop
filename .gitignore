@@ -3,3 +3,4 @@ dist/
 .deslop/
 *.tgz
 .DS_Store
+corpus/cache/

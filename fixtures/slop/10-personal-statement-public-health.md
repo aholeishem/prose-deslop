@@ -1,0 +1,13 @@
+Personal Statement
+
+Public health has always been, for me, a question of who gets to live a long and healthy life and who does not. I first began to think about this question during my years working as a [your role] at [organization], where I saw how closely a person's zip code, income, and access to information could predict their health outcomes. A patient who could not afford a bus ticket to a clinic was not failing to take care of themselves. They were facing barriers that no individual could solve alone. That experience convinced me that meaningful change in health requires systems-level thinking, and it is why I am applying to the Master of Public Health program at [University Name].
+
+My work so far has taught me to combine direct service with data. At [organization], I helped design and run a [program or project description], which reached [number] residents over [time period]. I was responsible for collecting and analyzing [type of data], presenting findings to community partners, and adjusting our outreach based on what we learned. The project was not perfect. Some of our early assumptions about transportation and scheduling were wrong, and we only discovered them after listening carefully to the people we were trying to serve. That lesson shaped how I think about evidence: numbers matter, but so does the lived experience behind them.
+
+I am particularly interested in [specific area of public health, such as epidemiology, health policy, or community health] because it sits at the intersection of these concerns. I want to learn the methods that allow researchers to identify health disparities accurately, and the policy skills needed to turn that knowledge into programs that last. Courses in [specific courses or faculty research areas] at [University Name] align closely with these goals, and I am eager to learn from faculty such as [faculty name], whose work on [topic] has influenced my thinking.
+
+Beyond the classroom, I hope to contribute to the program through my experience working directly with communities. I have learned that the most useful public health questions often come from people who are not researchers at all. I would bring that perspective to group projects, to field placements, and to conversations about what the field should prioritize.
+
+After completing the MPH, I plan to work in [type of organization or role], focusing on reducing health inequities in [population or region]. Over time, I hope to lead programs that are designed with communities rather than for them. This degree is the next step in preparing for that work.
+
+I am grateful for the opportunity to apply, and I would welcome the chance to bring my experience, curiosity, and commitment to your program.
