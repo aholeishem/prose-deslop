@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { expandInputs, globToRegExp, readVersion } from '../../src/node/files.js';
+import { expandInputs, globNamesExtension, globToRegExp, readVersion } from '../../src/node/files.js';
 
 let dir: string;
 
@@ -16,6 +16,9 @@ beforeAll(async () => {
     'docs/guide.mdx',
     'docs/deep/note.markdown',
     'docs/deep/x.md',
+    'docs/diagram.png',
+    'docs/notes.rst',
+    'images/logo.svg',
     'node_modules/pkg/readme.md',
     '.git/notes.md',
     '.hidden/secret.md',
@@ -64,6 +67,29 @@ describe('expandInputs', () => {
         p('docs', 'intro.md'),
       ].sort(),
     );
+  });
+
+  it('keeps only prose files from a glob that does not name an extension, like a folder walk', async () => {
+    expect(await expandInputs(['docs/*'], dir)).toEqual([p('docs', 'guide.mdx'), p('docs', 'intro.md')]);
+    expect(await expandInputs(['docs/**'], dir)).toEqual(
+      [p('docs', 'deep', 'note.markdown'), p('docs', 'deep', 'x.md'), p('docs', 'guide.mdx'), p('docs', 'intro.md')].sort(),
+    );
+    expect(await expandInputs(['docs/*.*'], dir)).toEqual([p('docs', 'guide.mdx'), p('docs', 'intro.md')]);
+  });
+
+  it('takes a glob that ends in its own extension at its word, and a named file whatever its type', async () => {
+    expect(await expandInputs(['docs/*.rst'], dir)).toEqual([p('docs', 'notes.rst')]);
+    expect(await expandInputs(['docs/*.{rst,md}'], dir)).toEqual([p('docs', 'intro.md'), p('docs', 'notes.rst')]);
+    expect(await expandInputs([p('docs', 'notes.rst')], dir)).toEqual([p('docs', 'notes.rst')]);
+  });
+
+  it('says why when a glob matched only files that are not prose', async () => {
+    await expect(expandInputs(['images/*'], dir)).rejects.toThrow(/No prose files match "images\/\*".*ends in an extension/);
+  });
+
+  it('tells a glob that names an extension from one that does not', () => {
+    for (const g of ['*.md', 'docs/*.rst', '**/*.{md,txt}', 'a/b.c/*.txt']) expect(globNamesExtension(g)).toBe(true);
+    for (const g of ['*', 'docs/*', 'docs/**', '*.*', 'docs.d/*', 'x/*.{md,*}']) expect(globNamesExtension(g)).toBe(false);
   });
 
   it('returns plain files as given, sorted and de-duplicated', async () => {

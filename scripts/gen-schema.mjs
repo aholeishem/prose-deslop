@@ -90,12 +90,14 @@ const schema = {
         baseUrl: {
           type: 'string',
           pattern: '^https?://\\S+$',
-          description: 'Base URL of an OpenAI-compatible endpoint, e.g. "http://localhost:11434/v1" for Ollama.',
+          description:
+            'Base URL of a model server on this machine, e.g. "http://localhost:11434/v1" for Ollama. A config file may only name localhost, 127.0.0.0/8, [::1] or a .localhost name; set DESLOP_BASE_URL or pass --base-url for any other address.',
         },
         apiKeyEnv: {
           type: 'string',
           pattern: '^[A-Za-z_][A-Za-z0-9_]*$',
-          description: 'The NAME of the environment variable holding the API key, e.g. "ANTHROPIC_API_KEY". Never the key itself.',
+          description:
+            'The NAME of the environment variable holding the API key, e.g. "ANTHROPIC_API_KEY". Never the key itself. The key is only sent to the provider\'s own address or to a base URL from DESLOP_BASE_URL or --base-url.',
         },
         mode: {
           enum: ['spans', 'full'],

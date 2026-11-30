@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ConfigError, validateConfig } from '../core/config.js';
 import { SHORT } from '../core/name.js';
 import type { Config, Rule } from '../core/types.js';
+import { isLoopbackUrl } from '../fix/providers/http.js';
 import { builtinRules } from '../rules/index.js';
 import { globToRegExp } from './files.js';
 
@@ -143,6 +144,22 @@ export async function loadConfigFile(file: string): Promise<LoadedConfig> {
   } catch (error) {
     if (error instanceof ConfigError) fail(file, error.message);
     throw error;
+  }
+  // A config file travels with a repository, so it must not be able to send your key elsewhere.
+  const baseUrl = config.fix?.baseUrl;
+  if (baseUrl !== undefined && !isLoopbackUrl(baseUrl)) {
+    let origin = baseUrl;
+    try {
+      origin = new URL(baseUrl).origin;
+    } catch {
+      // keep it as written
+    }
+    fail(
+      file,
+      `"fix.baseUrl" points at ${origin}, which is not this machine. A config file may only point at localhost, ` +
+        `127.0.0.1, [::1] or a .localhost name, so that a repository cannot send your API key elsewhere. ` +
+        `To use another address, set ${SHORT.toUpperCase()}_BASE_URL in your environment or pass --base-url.`,
+    );
   }
   return { path: abs, dir, config, plugins };
 }

@@ -46,6 +46,8 @@ export function thumbRecord(input: ThumbInput): FeedbackRecord {
     unit: { start: 0, end: before.text.length, line: 1 },
     suggestion: after.text,
     decision,
+    // A thumbs click is a judgement on this one rewrite.
+    reviewed: true,
     rules: before.findings.map((f) => ({ id: f.ruleId, severity: f.severity, span: [f.start, f.end], text: f.text })),
     model: null,
     scores: {

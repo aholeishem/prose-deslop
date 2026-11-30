@@ -44,7 +44,9 @@ export const stockPhrases = defineRule<StockPhrasesOptions>({
   meta: {
     id: 'stock-phrases',
     category: 'phrases',
-    defaultSeverity: 'error',
+    // A warning, not an error: on the eval samples it separates current chatbots from people only weakly.
+    // It stays on because text pasted from older and cheaper chatbots is full of these phrases.
+    defaultSeverity: 'warn',
     label: 'stock phrase',
     description: 'Clichés and buzzwords that chatbots overuse.',
     explanation: 'Chatbots reach for the same handful of phrases, so readers now take them as a sign nobody wrote the text.',

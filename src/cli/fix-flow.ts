@@ -36,6 +36,8 @@ export interface FixFlowOptions {
   noModel: boolean;
   provider?: string;
   model?: string;
+  /** `--base-url`. */
+  baseUrl?: string;
   full: boolean;
   lang?: string;
   color: boolean;
@@ -64,7 +66,13 @@ export interface FixFlowResult {
 
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
-function keptSummary(units: UnitSuggestion[]): string {
+/** "a", "a and b", "a, b and c". */
+function listOf(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** "kept the number", "kept all 6 numbers and the link"; empty when nothing had to be kept. */
+export function keptSummary(units: readonly Pick<UnitSuggestion, 'protected'>[]): string {
   let numbers = 0;
   let links = 0;
   let names = 0;
@@ -74,12 +82,73 @@ function keptSummary(units: UnitSuggestion[]): string {
     links += new Set([...s.protected.urls, ...s.protected.links]).size;
     names += s.protected.names.length;
   }
-  const parts = [
-    numbers && plural(numbers, 'number'),
-    links && plural(links, 'link'),
-    names && plural(names, 'name'),
-  ].filter(Boolean);
-  return parts.length ? `kept all ${parts.join(', ')}` : '';
+  const kept = (n: number, word: string) => (n === 0 ? '' : n === 1 ? `the ${word}` : `all ${n} ${word}s`);
+  const parts = [kept(numbers, 'number'), kept(links, 'link'), kept(names, 'name')].filter(Boolean);
+  return parts.length ? `kept ${listOf(parts)}` : '';
+}
+
+/** One changed stretch of lines between two versions of a text. */
+interface Hunk {
+  /** First changed line in the old text, 1-based. */
+  line: number;
+  lines: number;
+  before: string;
+  after: string;
+}
+
+/** The changed stretches of lines from `before` to `after`, for showing automatic fixes as diffs. */
+export function lineHunks(before: string, after: string): Hunk[] {
+  if (before === after) return [];
+  const a = before.split('\n');
+  const b = after.split('\n');
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const midA = a.slice(head, a.length - tail);
+  const midB = b.slice(head, b.length - tail);
+  const n = midA.length;
+  const m = midB.length;
+  if (n * m > 4_000_000) return [{ line: head + 1, lines: n, before: midA.join('\n'), after: midB.join('\n') }];
+  const table: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      table[i]![j] = midA[i] === midB[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
+    }
+  }
+  const hunks: Hunk[] = [];
+  let open: { line: number; before: string[]; after: string[] } | null = null;
+  const close = () => {
+    if (open) {
+      // Blank lines at the edges of a change carry nothing to read; leave them out of the diff.
+      while (open.before[0]?.trim() === '' && (open.after[0] ?? '').trim() === '' && open.before.length > 1) {
+        open.before.shift();
+        if (open.after.length) open.after.shift();
+        open.line++;
+      }
+      while (open.before.length > 1 && open.before[open.before.length - 1]!.trim() === '' && (open.after[open.after.length - 1] ?? '').trim() === '') {
+        open.before.pop();
+        if (open.after.length) open.after.pop();
+      }
+      hunks.push({ line: open.line, lines: open.before.length, before: open.before.join('\n'), after: open.after.join('\n') });
+    }
+    open = null;
+  };
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && midA[i] === midB[j]) {
+      close();
+      i++;
+      j++;
+    } else {
+      open ??= { line: head + i + 1, before: [], after: [] };
+      if (j >= m || (i < n && table[i + 1]![j]! >= table[i]![j + 1]!)) open.before.push(midA[i++]!);
+      else open.after.push(midB[j++]!);
+    }
+  }
+  close();
+  return hunks;
 }
 
 /** "stock phrase, filler opener" for a unit. */
@@ -105,12 +174,15 @@ interface Decision {
   s: UnitSuggestion;
   decision: FeedbackDecision;
   final: string;
+  /** True only when the person looked at this one rewrite and decided on it. */
+  reviewed: boolean;
 }
 
 /**
  * Deslop the targets: deterministic fixes, model rewrites that pass the
  * guards, decided all at once ("yes"), one by one ("review"), or only shown
- * ("dry-run", which writes and logs nothing).
+ * ("dry-run", which still asks the model so it can show the rewrites, but
+ * writes and logs nothing).
  */
 export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promise<FixFlowResult> {
   const finals: LintResult[] = targets.map((t) => t.result);
@@ -134,6 +206,7 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
         config: target.config?.fix,
         provider: o.provider,
         model: o.model,
+        baseUrl: o.baseUrl,
         env: o.env,
         fetch: o.fetch,
         retryDelayMs: o.retryDelayMs,
@@ -169,17 +242,25 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
     const decisions: Decision[] = [];
 
     if (o.choice === 'dry-run') {
-      if (result.fixesApplied > 0) o.say(`${name}: would apply ${plural(result.fixesApplied, 'deterministic fix', 'deterministic fixes')}\n`);
+      // Show everything "yes" would do: the automatic fixes, then each rewrite that passed the guards.
+      const fixLabels = (from: number, lines: number) => {
+        const found = target.result.findings.filter((f) => f.fix && f.line >= from && f.line < from + Math.max(lines, 1));
+        return found.length ? [...new Set(found.map((f) => f.label))].join(', ') : 'automatic fix';
+      };
+      for (const h of lineHunks(result.input, result.text)) {
+        o.say(`${name}:${h.line}  ${fixLabels(h.line, h.lines)} (automatic fix)\n${formatDiff(h.before, h.after, { color: o.color, indent: '  ' })}`);
+      }
       for (const s of passing) {
         o.say(`${name}:${s.unit.line}  ${labels(s)}\n${formatDiff(s.unit.text, s.suggestion!, { color: o.color, indent: '  ' })}`);
       }
     } else if (o.choice === 'yes' || acceptRest) {
-      for (const s of passing) decisions.push({ s, decision: 'accepted', final: s.suggestion! });
+      // Taken in bulk: nobody looked at each one.
+      for (const s of passing) decisions.push({ s, decision: 'accepted', final: s.suggestion!, reviewed: false });
     } else {
       for (const s of passing) {
         if (quit) break;
         if (acceptRest) {
-          decisions.push({ s, decision: 'accepted', final: s.suggestion! });
+          decisions.push({ s, decision: 'accepted', final: s.suggestion!, reviewed: false });
           continue;
         }
         o.say(`\n${name}:${s.unit.line}  ${labels(s)}\n${formatDiff(s.unit.text, s.suggestion!, { color: o.color, indent: '  ' })}`);
@@ -188,9 +269,9 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
           const raw = (await (o.prompt ?? (async () => 'q'))('[a]ccept  [r]eject  [e]dit  accept [A]ll  [q]uit > ')).trim();
           const answer = raw === 'A' || raw.toLowerCase() === 'all' ? 'all' : raw.toLowerCase();
           if (answer === 'a' || answer === 'accept' || answer === 'y' || answer === '') {
-            decisions.push({ s, decision: 'accepted', final: s.suggestion! });
+            decisions.push({ s, decision: 'accepted', final: s.suggestion!, reviewed: true });
           } else if (answer === 'r' || answer === 'reject' || answer === 'n') {
-            decisions.push({ s, decision: 'rejected', final: s.unit.text });
+            decisions.push({ s, decision: 'rejected', final: s.unit.text, reviewed: true });
           } else if (answer === 'e' || answer === 'edit') {
             let edited: string;
             try {
@@ -201,10 +282,11 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
             }
             const decision: FeedbackDecision =
               edited === s.suggestion ? 'accepted' : edited === s.unit.text ? 'rejected' : 'edited';
-            decisions.push({ s, decision, final: edited });
+            decisions.push({ s, decision, final: edited, reviewed: true });
           } else if (answer === 'all') {
             acceptRest = true;
-            decisions.push({ s, decision: 'accepted', final: s.suggestion! });
+            // This one was on screen when the person chose; the rest are taken unseen.
+            decisions.push({ s, decision: 'accepted', final: s.suggestion!, reviewed: true });
           } else if (answer === 'q' || answer === 'quit') {
             quit = true;
           } else {
@@ -218,7 +300,8 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
 
     const chosen = new Map<number, string>();
     for (const d of decisions) if (d.decision !== 'rejected') chosen.set(d.s.unit.id, d.final);
-    const finalText = o.choice === 'dry-run' ? target.text : applySuggestions(result, chosen);
+    // A dry run scores the text "yes" would leave, without writing it.
+    const finalText = o.choice === 'dry-run' ? applySuggestions(result, passingSuggestions(result)) : applySuggestions(result, chosen);
     const lintOptions = { config: target.config, rules: target.plugins, lang: o.lang, filePath: target.display };
     const finalLint = finalText === target.text ? target.result : lint(finalText, lintOptions);
     finals[index] = finalLint;
@@ -235,12 +318,14 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
     // Summary, in the spirit of: rewrote 4 passages with anthropic (ANTHROPIC_API_KEY); kept all 6 numbers
     const accepted = decisions.filter((d) => d.decision !== 'rejected');
     const parts: string[] = [];
-    const verb = o.choice === 'dry-run' ? 'would rewrite' : 'rewrote';
-    if (o.choice !== 'dry-run' && result.fixesApplied > 0) parts.push(`applied ${plural(result.fixesApplied, 'fix', 'fixes')}`);
-    const rewritten = o.choice === 'dry-run' ? passing : accepted.map((d) => d.s);
+    const dry = o.choice === 'dry-run';
+    if (result.fixesApplied > 0) {
+      parts.push(`${dry ? 'would apply' : 'applied'} ${plural(result.fixesApplied, 'fix', 'fixes')}`);
+    }
+    const rewritten = dry ? passing : accepted.map((d) => d.s);
     if (provider && rewritten.length > 0) {
-      parts.push(`${verb} ${plural(rewritten.length, 'passage')} with ${provider.name} ${provider.model} (${source})`);
-      const kept = keptSummary(o.choice === 'dry-run' ? passing : decisions.filter((d) => d.decision === 'accepted').map((d) => d.s));
+      parts.push(`${dry ? 'would rewrite' : 'rewrote'} ${plural(rewritten.length, 'passage')} with ${provider.name} ${provider.model} (${source})`);
+      const kept = keptSummary(dry ? passing : decisions.filter((d) => d.decision === 'accepted').map((d) => d.s));
       if (kept) parts.push(kept);
     }
     const rejected = decisions.filter((d) => d.decision === 'rejected').length;
@@ -250,7 +335,7 @@ export async function runFixFlow(targets: FixTarget[], o: FixFlowOptions): Promi
       o.say(`  skipped line ${s.unit.line} (${labels(s)}): the rewrite ${s.guards!.failed.map((f) => f.message).join('; ')}\n`);
     }
     if (missing.length > 0) o.say(`  skipped ${plural(missing.length, 'passage')}: the model gave no rewrite\n`);
-    o.say(`  ${name}  ${target.result.score.value} → ${finalLint.score.value}${o.choice === 'dry-run' ? ' (dry run, nothing written)' : ''}\n`);
+    o.say(`  ${name}  ${target.result.score.value} → ${finalLint.score.value}${dry ? ' (dry run, nothing written)' : ''}\n`);
   }
   return { finals, stdinText };
 }
@@ -292,6 +377,7 @@ function logDecisions(
       unit: { start: s.unit.start, end: s.unit.end, line: s.unit.line },
       suggestion: s.suggestion!,
       decision: d.decision,
+      reviewed: d.reviewed,
       final: d.final,
       rules: s.unit.passages.map((p) => ({
         id: p.finding.ruleId,

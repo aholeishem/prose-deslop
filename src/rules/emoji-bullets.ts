@@ -22,9 +22,15 @@ const LEADING = new RegExp(
   `^([ \\t]*(?:#{1,6}[ \\t]+|(?:[-*+•]|\\d{1,3}[.)])[ \\t]+)?(?:\\*{1,2}|_{1,2})?)((?:${EMOJI_SOURCE})+)[ \\t]*`,
   'u',
 );
-const TRAILING = new RegExp(`(?:${EMOJI_SOURCE})(?:[ \\t]*(?:${EMOJI_SOURCE}))*[ \\t]*[.!?]*[ \\t]*$`, 'u');
+/** Line end: emoji (group 1), then any closing punctuation. */
+const TRAILING = new RegExp(`((?:${EMOJI_SOURCE})(?:[ \\t]*(?:${EMOJI_SOURCE}))*)[ \\t]*[.!?]*[ \\t]*$`, 'u');
 const HAS_WORD = /[\p{L}\p{N}]/u;
 const HASHTAGS_ONLY = /^[ \t]*(?:#[\p{L}\p{N}_]+[ \t]*)+$/u;
+
+interface Trail extends Span {
+  /** What the fix deletes: the space before the emoji and the emoji, keeping closing punctuation. */
+  fix: Span;
+}
 
 interface Lead extends Span {
   /** Where the fix deletion ends: after the emoji and the space after it. */
@@ -51,7 +57,7 @@ export const emojiBullets = defineRule<EmojiBulletsOptions>({
     const text = doc.masked;
 
     const leads: Lead[] = [];
-    const trailing: Span[] = [];
+    const trailing: Trail[] = [];
     let contentLines = 0;
     // Lines in a row (blank lines allowed between) that are plain paragraphs starting with an emoji.
     let run: Lead[] = [];
@@ -90,7 +96,14 @@ export const emojiBullets = defineRule<EmojiBulletsOptions>({
         run = [];
         const t = TRAILING.exec(line);
         if (t && HAS_WORD.test(line.slice(0, t.index))) {
-          trailing.push({ start: lineStart + t.index, end: lineStart + t.index + t[0].trimEnd().length });
+          const start = lineStart + t.index;
+          const space = /[ \t]*$/.exec(line.slice(0, t.index))![0].length;
+          const beforePunct = /^[ \t]*(?=[.!?])/.exec(t[0].slice(t[1]!.length))?.[0].length ?? 0;
+          trailing.push({
+            start,
+            end: start + t[0].trimEnd().length,
+            fix: { start: start - space, end: start + t[1]!.length + beforePunct },
+          });
         }
       }
     }
@@ -114,13 +127,17 @@ export const emojiBullets = defineRule<EmojiBulletsOptions>({
 
     const lines = Math.max(contentLines, 1);
     if (trailing.length >= minTrailing && trailing.length / lines >= trailingShare) {
+      // One finding per line, so the automatic fix can take each decoration off.
       const summary = `${trailing.length} of ${contentLines} lines end with an emoji`;
-      ctx.report({
-        ...trailing[0]!,
-        message: `${summary}. Keep one where it adds something, or none.`,
-        summary,
-        spans: trailing,
-      });
+      for (const t of trailing) {
+        const emoji = doc.text.slice(t.start, t.fix.end).trim();
+        ctx.report({
+          start: t.start,
+          end: t.end,
+          message: `Line ends with ${emoji} as decoration (${summary}). Keep one where it adds something, or none.`,
+          fix: { ...t.fix, text: '' },
+        });
+      }
     }
   },
 });

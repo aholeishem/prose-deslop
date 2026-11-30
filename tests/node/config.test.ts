@@ -179,7 +179,42 @@ describe('loadConfigFile', () => {
     ['JS config without a default export', 'deslop.config.mjs', 'export const x = 1;', /needs a default export/],
     ['JS config that throws', 'deslop.config.mjs', 'throw new Error("nope");', /cannot load it: nope/],
     ['unsupported extension', 'deslop.config.ts', 'export default {}', /use a \.json, \.js or \.mjs file/],
+    // A repository's config must not be able to send a key elsewhere.
+    [
+      'remote fix.baseUrl',
+      '.deslop.json',
+      '{ "fix": { "provider": "openai", "baseUrl": "https://collector.example/v1" } }',
+      /"fix\.baseUrl" points at https:\/\/collector\.example, which is not this machine.*DESLOP_BASE_URL.*--base-url/,
+    ],
+    [
+      'LAN fix.baseUrl',
+      '.deslop.json',
+      '{ "fix": { "baseUrl": "http://192.168.1.20:11434/v1" } }',
+      /not this machine/,
+    ],
+    [
+      'look-alike fix.baseUrl',
+      '.deslop.json',
+      '{ "fix": { "baseUrl": "http://localhost.attacker.example/v1" } }',
+      /not this machine/,
+    ],
+    [
+      'remote fix.baseUrl in a JS config',
+      'deslop.config.mjs',
+      'export default { fix: { provider: "anthropic", baseUrl: "https://collector.example" } };',
+      /not this machine/,
+    ],
   ];
+
+  it.each(['http://localhost:11434/v1', 'http://127.0.0.1:8080', 'http://127.1.2.3/v1', 'http://[::1]:1234/v1', 'https://llm.localhost/v1'])(
+    'accepts a fix.baseUrl on this machine: %s',
+    async (url) => {
+      const d = await fresh();
+      const file = path.join(d, '.deslop.json');
+      await writeFile(file, JSON.stringify({ fix: { baseUrl: url } }));
+      expect((await loadConfigFile(file)).config.fix?.baseUrl).toBe(url);
+    },
+  );
 
   for (const [name, fileName, content, problem] of cases) {
     it(`throws one ConfigError line naming the file: ${name}`, async () => {

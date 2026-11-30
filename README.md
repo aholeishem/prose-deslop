@@ -32,7 +32,7 @@ What Deslop says about it:
 
 ```console
 $ npx prose-deslop post.md
-post.md    slop score 99/100 (sloppy)
+post.md    slop score 100/100 (sloppy)
   1:1    Great question!                               filler opener
   3:52   it's not about closing deals, it's about op…  contrast framing
   3:116  In today's fast-paced world                   stock phrase
@@ -45,7 +45,7 @@ post.md    slop score 99/100 (sloppy)
   13:1   4 hashtags in a row                           hashtag pile
   15:1   I hope this helps! Let me know if you'd lik…  filler closer
 
-11 problems (4 errors, 7 warnings) in 1 file
+11 problems (2 errors, 9 warnings) in 1 file
 ```
 
 The same post in the writer's own words:
@@ -77,7 +77,7 @@ You do not need a terminal for any of this.
 
 The extension works on ChatGPT, Gemini and Claude. When a reply finishes, Deslop draws a wavy underline under each tell; hover one to see why it was flagged. Under the reply sits a small pill with the score and one **Deslop** button. Click it and Deslop asks the same chatbot, in the same chat, for a cleaner rewrite that keeps every fact, number, name and link. The new reply gets a score too, so you can compare the two, and a thumbs up or down tells Deslop whether the rewrite was better. The first click tells you that it will send a follow-up message in the chat.
 
-There is no API key and no settings page. The toolbar icon opens a paste box for text that is not in a chatbot, a switch to turn Deslop off on the current site, and an export of your ratings. You can also copy a before-and-after card as an image to share.
+There is no API key and no settings page. The toolbar icon opens a paste box for text that is not in a chatbot, a switch to turn Deslop off on the current site, and buttons to export or clear your ratings. You can also copy a before-and-after card as an image to share.
 
 ### Paste-and-score web page (coming soon)
 
@@ -93,7 +93,7 @@ npx prose-deslop "posts/**/*.md" notes.txt
 pbpaste | npx prose-deslop -
 ```
 
-It reads Markdown and plain text: files, folders (every `.md`, `.mdx`, `.markdown` and `.txt` inside), globs (quote them) and stdin (`-`). Code, link addresses, HTML comments, front matter and blockquotes are skipped, because they are not your prose. The command is also installed as `deslop`.
+It reads Markdown and plain text: files, folders (every `.md`, `.mdx`, `.markdown` and `.txt` inside), globs (quote them; like a folder, a glob keeps only those four types unless it ends in an extension of its own, such as `"notes/*.rst"`) and stdin (`-`). A file you name directly is read whatever its type. Code, link addresses, HTML comments, front matter and blockquotes are skipped, because they are not your prose. The command is also installed as `deslop`.
 
 What the score means:
 
@@ -103,7 +103,7 @@ What the score means:
 | 16 to 40 | mixed | a few tells; worth a look |
 | 41 and up | sloppy | a reader will notice |
 
-The score counts the flagged passages, weighted by rule and scaled to the length of the text. It tops out at 99. Texts under 50 words are marked as too short to score reliably.
+The score counts the flagged passages, weighted by rule and scaled to the length of the text. It runs from 0 to 100, and only a text packed with tells reaches 100. Texts under 50 words are marked as too short to score reliably.
 
 Exit codes, for scripts and CI:
 
@@ -135,7 +135,7 @@ Deslop it? [Y]es  [n]o  [r]eview one by one
 - No leaves the file alone.
 - Review shows each rewrite as a diff, and you accept, reject or edit it (edit opens `$EDITOR`), accept all the rest, or quit.
 
-Outside an interactive terminal it never asks. Pass `--fix` to apply without asking (files are rewritten in place; with stdin the result goes to stdout), or `--dry-run` to see the rewrites as diffs without writing anything.
+Outside an interactive terminal it never asks. Pass `--fix` to apply without asking (files are rewritten in place; with stdin the result goes to stdout), or `--dry-run` to see the automatic fixes and the rewrites as diffs, with the score the file would get, without writing or recording anything. `--dry-run` does call the model and send it the flagged passages: that is how it gets the rewrites to show you. Add `--no-model` to see only the automatic fixes and send nothing.
 
 ### Which model
 
@@ -148,7 +148,7 @@ Deslop uses the first of these it finds in your environment:
 | `OPENAI_API_KEY` | OpenAI |
 | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Google Gemini |
 
-`--provider` and `--model` pick one explicitly; the [config file](docs/config.md#fix) can too. With no key set, "yes" applies only the automatic fixes and prints one line on how to turn on model rewrites. `--no-model` never calls a model even when a key is set. By default only the flagged sentences are rewritten; `--full` rewrites the whole document under the same guards.
+`--provider` and `--model` pick one explicitly; the [config file](docs/config.md#fix) can too. `--base-url` (or `DESLOP_BASE_URL`) sends the requests to another address, such as a company gateway. A config file may only point at a server on your own machine, so a repository you clone cannot send your key somewhere else. With no key set, "yes" applies only the automatic fixes and prints one line on how to turn on model rewrites. `--no-model` never calls a model even when a key is set. By default only the flagged sentences are rewritten; `--full` rewrites the whole document under the same guards.
 
 ### The guards
 
@@ -156,7 +156,7 @@ Before a rewrite is shown or applied, Deslop checks that it kept every number, U
 
 ### What is sent, and to whom
 
-Deslop sends the flagged passages, the paragraph around each one as read-only context, and the names of the patterns to remove, to the provider you configured and to no one else. With `--full` it sends the whole document. It sends nothing until you answer yes or review, or pass `--fix` or `--dry-run`. Your API key is read from the environment and is never written to a file or a log.
+Deslop sends the flagged passages, the paragraph around each one as read-only context, and the names of the patterns to remove, to the provider you configured and to no one else. With `--full` it sends the whole document. It sends nothing until you answer yes or review, or pass `--fix` or `--dry-run` (which sends the same passages, so it can show the rewrites). Your API key is read from the environment and is never written to a file or a log. It goes only to the provider's own address, to your machine, or to an address you set yourself with `DESLOP_BASE_URL` or `--base-url`.
 
 ## The rules
 
@@ -269,7 +269,7 @@ What leaves your machine, surface by surface, is in [docs/privacy.md](docs/priva
 
 ## How it was tested
 
-We ran every rule over two kinds of text: 58 chatbot replies to everyday writing requests (30 from Claude, 28 from Gemini) and human writing from before November 2022 (29 excerpts in the repo plus 178 longer texts you can download with one script). A third of each set is held out: no rule was tuned on those files. On the held-out files, Deslop scored 11 of 19 chatbot replies above the clean band (58% recall) and 1 of 10 human excerpts (it scored 37). Across all 178 downloaded human texts, the highest score was 24 and only one left the clean band. Polished chatbot output with none of these habits scores clean: Deslop catches tells, and some replies have none. The method, the full numbers and how to rerun them are in [docs/how-it-was-tested.md](docs/how-it-was-tested.md).
+We ran every rule over two kinds of text: 58 chatbot replies to everyday writing requests (30 from Claude, 28 from Gemini) and human writing from before November 2022 (29 excerpts in the repo plus 178 longer texts you can download with one script). A third of each set is held out: no rule was tuned on those files. On the held-out files, Deslop scored 11 of 19 chatbot replies above the clean band (58% recall) and 1 of 10 human excerpts (it scored 37). Across all 178 downloaded human texts, the highest score was 15, so none left the clean band. Polished chatbot output with none of these habits scores clean: Deslop catches tells, and some replies have none. The method, the full numbers and how to rerun them are in [docs/how-it-was-tested.md](docs/how-it-was-tested.md).
 
 ## Contributing
 

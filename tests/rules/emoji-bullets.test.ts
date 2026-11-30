@@ -45,12 +45,25 @@ describe('emoji-bullets', () => {
     expect(passages(emojiBullets, text)).toEqual(expected);
   });
 
-  it('flags emoji at the end of most lines of a post, once', () => {
+  it('flags emoji at the end of most lines of a post, one finding per line', () => {
     const text = 'Big news today 🎉\nWe shipped the app 🚀\nThanks to the whole team 🙌\nMore soon, stay tuned 👀';
     const reports = run(emojiBullets, text);
-    expect(reports).toHaveLength(1);
-    expect(reports[0]?.summary).toBe('4 of 4 lines end with an emoji');
-    expect(reports[0]?.spans).toHaveLength(4);
+    expect(reports).toHaveLength(4);
+    expect(reports[0]?.message).toContain('4 of 4 lines end with an emoji');
+    expect(passages(emojiBullets, text)).toEqual(['🎉', '🚀', '🙌', '👀']);
+  });
+
+  it('fix removes flagged end-of-line decoration and keeps closing punctuation', () => {
+    const text = 'Big news today 🎉\nWe shipped the app 🚀🚀!\nThanks to the whole team. 🙌\nMore soon 👀 .';
+    expect(applyFixes(text, run(emojiBullets, text))).toBe('Big news today\nWe shipped the app!\nThanks to the whole team.\nMore soon.');
+  });
+
+  it('leaves a single end-of-line emoji in a post whose bullets are emoji: it is not flagged, so not fixed', () => {
+    // The README's demo post: three emoji-led lines and one "Let's dive in. 👇".
+    const text =
+      "After 10 years in sales, here's what I learned.\n\nLet's dive in. 👇\n\n🚀 Listen more than you talk\n💡 Follow up within 24 hours\n🤝 Treat every no as a not yet\n\nThat is all.";
+    expect(passages(emojiBullets, text)).toEqual(['🚀', '💡', '🤝']);
+    expect(applyFixes(text, run(emojiBullets, text))).toContain("Let's dive in. 👇");
   });
 
   it('fix strips the leading emoji and the space after it', () => {

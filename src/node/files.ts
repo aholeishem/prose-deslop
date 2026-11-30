@@ -2,8 +2,20 @@ import { readFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-const TEXT_EXTENSIONS = new Set(['.md', '.mdx', '.markdown', '.txt']);
+/** What a folder walk or a glob keeps, unless the glob names an extension itself. */
+export const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(['.md', '.mdx', '.markdown', '.txt']);
 const GLOB_CHARS = /[*?[{]/;
+
+const isProseFile = (file: string) => TEXT_EXTENSIONS.has(path.extname(file).toLowerCase());
+
+/**
+ * Whether a glob ends in an extension of its own ("*.rst", "notes/*.{md,txt}"),
+ * in which case it means what it says. Other globs ("docs/*", "**") keep prose files only.
+ */
+export function globNamesExtension(pattern: string): boolean {
+  const last = toPosix(pattern).split('/').pop() ?? '';
+  return /\.(?:[\p{L}\p{N}_-]+|\{[\p{L}\p{N}_.,-]+\})$/u.test(last);
+}
 
 function skipDir(name: string): boolean {
   return name === 'node_modules' || name.startsWith('.');
@@ -92,13 +104,23 @@ async function expandGlob(pattern: string, cwd: string): Promise<string[]> {
   return files.filter((f) => matcher.test(toPosix(path.relative(base, f))));
 }
 
-/** Expand files, directories and globs into a sorted, de-duplicated list of paths. */
+/**
+ * Expand files, directories and globs into a sorted, de-duplicated list of
+ * paths. Folders and globs keep prose files (`TEXT_EXTENSIONS`); a file named
+ * directly, or a glob ending in its own extension, is taken as asked.
+ */
 export async function expandInputs(patterns: string[], cwd: string): Promise<string[]> {
   const found = new Set<string>();
   for (const pattern of patterns) {
     if (GLOB_CHARS.test(pattern)) {
-      const matches = await expandGlob(pattern, cwd);
-      if (matches.length === 0) throw new Error(`No files match "${pattern}".`);
+      const all = await expandGlob(pattern, cwd);
+      if (all.length === 0) throw new Error(`No files match "${pattern}".`);
+      const matches = globNamesExtension(pattern) ? all : all.filter(isProseFile);
+      if (matches.length === 0) {
+        throw new Error(
+          `No prose files match "${pattern}": a glob keeps only ${[...TEXT_EXTENSIONS].join(', ')} files unless it ends in an extension, such as "*.rst".`,
+        );
+      }
       for (const m of matches) found.add(display(m, cwd));
       continue;
     }
@@ -113,9 +135,10 @@ export async function expandInputs(patterns: string[], cwd: string): Promise<str
       const files: string[] = [];
       await walk(abs, files);
       for (const f of files) {
-        if (TEXT_EXTENSIONS.has(path.extname(f).toLowerCase())) found.add(display(f, cwd));
+        if (isProseFile(f)) found.add(display(f, cwd));
       }
     } else {
+      // A file named directly is read whatever its type.
       found.add(display(abs, cwd));
     }
   }

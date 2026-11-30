@@ -48,16 +48,19 @@ export interface RunResult {
   stderr: string;
 }
 
-const USAGE = `Usage: ${NAME} [score|fix] <files|globs|->
+const USAGE = `Usage: ${NAME} [check|score|fix] <files|globs|->
 
 Finds AI slop in prose: stock phrases, filler, and other tells.
 Reads Markdown or plain text files, directories, globs, or stdin ("-").
+Directories and globs keep .md, .mdx, .markdown and .txt files; name a file,
+or end a glob in its own extension ("*.rst"), to check another type.
 Each file gets a slop score from 0 to 100: 0-15 clean, 16-40 mixed, 41+ sloppy.
 
 On a terminal, it then asks "Deslop it?": yes applies the safe fixes and model
 rewrites that pass the checks, review steps through them one by one.
 
 Commands:
+  check                  check and report (the default; same as no command)
   score                  print only the score of each file ("<score><tab><file>")
   fix                    same as --fix
 
@@ -71,10 +74,16 @@ Options:
   --lang <code>          language of the text (default: en)
   --fix                  deslop without asking (needed outside a terminal);
                          files are rewritten in place, stdin goes to stdout
-  --dry-run              show the rewrites as diffs; write and record nothing
+  --dry-run              show the fixes and rewrites as diffs; writes and
+                         records nothing, but DOES call the model and send it
+                         the flagged passages, to get the rewrites it shows
+                         (add --no-model to send nothing)
   --no-model             deterministic fixes only; never call a model
   --provider <name>      anthropic, openai, gemini or openai-compatible
   --model <id>           model to use (or set ${ENV.model})
+  --base-url <url>       send model requests to this address (or set
+                         ${ENV.baseUrl}); a config file may only name one on
+                         this machine
   --full                 rewrite the whole document, not just flagged sentences
   --config <path>        use this config file instead of looking for one
   --no-config            ignore config files
@@ -119,6 +128,7 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
         'no-model': { type: 'boolean' },
         provider: { type: 'string' },
         model: { type: 'string' },
+        'base-url': { type: 'string' },
         full: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -289,7 +299,7 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
       // Selection only reads config and the environment; nothing is sent anywhere.
       const selections = values['no-model']
         ? []
-        : targets.map((t) => selectProvider({ config: t.config?.fix, provider: values.provider, model: values.model, env }));
+        : targets.map((t) => selectProvider({ config: t.config?.fix, provider: values.provider, model: values.model, baseUrl: values['base-url'], env }));
       const modelAvailable = selections.some((sel) => sel.provider !== null);
       if (!fixable && !modelAvailable) {
         const hint = selections.find((sel) => sel.provider === null);
@@ -309,6 +319,7 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
       noModel: values['no-model'] ?? false,
       provider: values.provider,
       model: values.model,
+      baseUrl: values['base-url'],
       full: values.full ?? false,
       lang: values.lang,
       color,

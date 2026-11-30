@@ -23,7 +23,7 @@ What it does:
 - Underlines the chatbot habits in every reply on ChatGPT, Gemini and Claude: stock phrases, filler openers and closers, piles of em dashes, emoji bullets, hashtag stacks and more. Hover an underline to see why it was flagged, in plain words.
 - Gives each reply a slop score from 0 to 100, so you can tell at a glance whether it needs work.
 - One Deslop button asks the same chatbot for a rewrite without those habits. It sends the request in your chat, keeps your facts, numbers, names and links, and shows the new score next to the old one, for example 62 → 11.
-- Thumbs up or down on a rewrite to keep a private record of what worked for you. Export it any time as a file.
+- Thumbs up or down on a rewrite to keep a private record of what worked for you. Export it any time as a file, or clear it from the toolbar popup.
 - Copy a before and after card as an image to share.
 - For a draft that is not in a chatbot (an email, a cover letter, a post), click the toolbar icon, paste it, and copy a ready-made rewrite prompt.
 
@@ -63,7 +63,7 @@ Deslop checks the writing style of chatbot replies on ChatGPT, Gemini and Claude
 
 ### Permission justifications
 
-- `storage`: keeps four small settings on your computer: which of the three sites you switched Deslop off on, whether you have seen the one-time note about the Deslop button, and the thumbs up or down you gave rewrites (exported only when you choose to). Nothing is synced or sent.
+- `storage`: keeps three small things on your computer: which of the three sites you switched Deslop off on, whether you have seen the one-time note about the Deslop button, and the thumbs up or down you gave rewrites. The ratings leave the browser only when you export them as a file, and Clear feedback in the toolbar popup deletes them. Nothing is synced or sent.
 - Host permission `https://chatgpt.com/*`: reads ChatGPT replies on the page to underline and score them, and types the rewrite request into the chat box when you click Deslop.
 - Host permission `https://gemini.google.com/*`: the same, for Gemini.
 - Host permission `https://claude.ai/*`: the same, for Claude.
@@ -74,6 +74,6 @@ No. All code ships in the package. The extension loads no remote scripts and mak
 
 ### Data usage
 
-Deslop does not collect or transmit any user data. It does not collect personally identifiable information, health, financial, authentication, personal communications, location, web history, user activity or website content off the device. Reply text is read on the page, checked in the browser and never leaves it.
+Deslop does not collect or transmit any user data. It does not collect personally identifiable information, health, financial, authentication, personal communications, location, web history, user activity or website content off the device. Reply text is read on the page, checked in the browser and never leaves it. The ratings you give are stored only in the browser's local storage; you can export them as a file or delete them with Clear feedback in the toolbar popup, and removing the extension deletes them too.
 
 Certify: the developer does not sell or transfer user data to third parties, does not use or transfer it for purposes unrelated to the single purpose, and does not use or transfer it to determine creditworthiness or for lending.

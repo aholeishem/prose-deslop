@@ -97,6 +97,13 @@ export async function appendFeedback(record: FeedbackRecord, replaceId?: string)
   await write(KEYS.feedback, withRecord(await readFeedback(), record, replaceId));
 }
 
+/** Delete every stored feedback record. Returns how many there were. */
+export async function clearFeedback(): Promise<number> {
+  const count = (await readFeedback()).length;
+  await write(KEYS.feedback, []);
+  return count;
+}
+
 /** Call `listener` with the new on/off state whenever the switch for `host` flips. */
 export function onSiteSwitch(host: string, listener: (on: boolean) => void): void {
   const c = (globalThis as { chrome?: typeof chrome }).chrome;

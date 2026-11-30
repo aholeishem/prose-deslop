@@ -42,13 +42,16 @@ describe('score', () => {
     expect(value(hits('b', 1), 500)).toBeGreaterThan(value(hits('c', 1), 500));
   });
 
-  it('saturates: increments shrink and the value never reaches 100', () => {
+  it('saturates: increments shrink, and the top of the range is 100', () => {
     const step = (n: number) => value([...hits('a', n), ...hits('b', n)], 300);
     expect(step(2) - step(1)).toBeGreaterThan(step(8) - step(7));
     const everything = Array.from({ length: 40 }, (_, i) => hits(`r${i}`, 50)).flat();
     const max = score(everything, 100, { weights: Object.fromEntries(everything.map((f) => [f.ruleId, 3])) });
-    expect(max.value).toBeLessThan(100);
+    expect(max.value).toBe(100);
     expect(max.band).toBe('sloppy');
+    // Nothing goes past 100.
+    const more = score([...everything, ...everything], 100, { weights: Object.fromEntries(everything.map((f) => [f.ruleId, 3])) });
+    expect(more.value).toBe(100);
   });
 
   it('normalises by length: the same density scores the same, sparse findings in long text stay clean', () => {
@@ -80,7 +83,7 @@ describe('score', () => {
   });
 
   it('maps values to bands at 15 and 40', () => {
-    expect([0, 15, 16, 40, 41, 99].map(bandOf)).toEqual(['clean', 'clean', 'mixed', 'mixed', 'sloppy', 'sloppy']);
+    expect([0, 15, 16, 40, 41, 99, 100].map(bandOf)).toEqual(['clean', 'clean', 'mixed', 'mixed', 'sloppy', 'sloppy', 'sloppy']);
   });
 
   it('splits the value between rules by their share of the points', () => {

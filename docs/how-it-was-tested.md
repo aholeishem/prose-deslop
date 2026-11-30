@@ -2,7 +2,7 @@
 
 Deslop looks for habits, so the question we test is narrow: does a rule fire much more often on chatbot output than on human writing? A rule that fires on human writing gets switched off or made stricter, however famous the habit is. This page lists the text we test on, how it is split, the bar a rule has to clear, the current numbers and what they do not show.
 
-The numbers below come from `npm run eval` on 2026-11-30, on the files committed to this repository plus the downloadable human corpus.
+The numbers below come from `node scripts/eval.mjs --tracked-only` on 2026-11-30, on the files committed to this repository plus the downloadable human corpus. `--tracked-only` leaves out any sample file git does not track, so a maintainer's private samples never leak into the published numbers.
 
 ## The text
 
@@ -45,9 +45,11 @@ Today every rule that is on by default meets the first and third points. Two do 
 
 ## The current numbers
 
-Output of `npm run eval` on a fresh copy of the repository, after `node scripts/fetch-corpus.mjs`:
+Output of `node scripts/eval.mjs --tracked-only` after `npm run build` and `node scripts/fetch-corpus.mjs`:
 
 ```text
+Settings: tracked sample files only
+
 Document-level detection (flagged = isFlagged: slop score above 15, the clean band)
 
 split     TP  FP  FN  TN  precision  recall
@@ -59,14 +61,14 @@ Slop score distribution (0-15 clean, 16-40 mixed, 41+ sloppy)
 set                 docs  min  median  p90  max   clean  mixed  sloppy
 machine (dev)         39    0      46   77   82   17.9%  28.2%   53.8%
 clean (dev)           19    0       0    0    0  100.0%   0.0%    0.0%
-human corpus         178    0       0    3   24   99.4%   0.6%    0.0%
+human corpus         178    0       0    2   15  100.0%   0.0%    0.0%
 machine (held-out)    19    0      31   72   94   42.1%  15.8%   42.1%
 clean (held-out)      10    0       0    9   37   90.0%  10.0%    0.0%
 
 Per rule: documents hit, share of documents, findings per 1,000 words
 
 rule                     slop (dev) docs  share   /1k  clean (dev) docs  share   /1k  human corpus docs  share   /1k
-stock-phrases                          0   0.0%  0.00                 0   0.0%  0.00                 13   7.3%  0.04
+stock-phrases                          0   0.0%  0.00                 0   0.0%  0.00                  1   0.6%  0.00
 filler-openers                         4  10.3%  0.32                 0   0.0%  0.00                  0   0.0%  0.00
 contrast-construction                  8  20.5%  1.27                 0   0.0%  0.00                 20  11.2%  0.07
 em-dash-density                        0   0.0%  0.00                 0   0.0%  0.00                  2   1.1%  0.01
@@ -89,8 +91,8 @@ In words:
 
 - On the held-out files, 11 of 19 chatbot replies scored above the clean band (58% recall), and 1 of 10 human excerpts did: it scored 37, in the mixed band.
 - On the dev files, 32 of 39 chatbot replies were flagged and none of the 19 human excerpts.
-- Across 178 downloaded human texts, the median score was 0, the highest was 24, and one text left the clean band. None reached the sloppy band.
-- The rules that are off by default show zeros in the per-rule table because the eval runs the default settings.
+- Across 178 downloaded human texts, the median score was 0 and the highest was 15: every one stayed in the clean band.
+- The rules that are off by default show zeros in the per-rule table because the eval runs the default settings. `--preset all` measures them too.
 
 On a maintainer's machine, with the 32 private replies added (30 ChatGPT, 2 Gemini), held-out recall was 73% (22 of 30). Every one of the 10 held-out ChatGPT replies was flagged. Those files are not public, so treat that number as a hint, not a result.
 
@@ -113,7 +115,7 @@ Em dashes and repeated openings are at least as common in human writing as in th
 
 - Polished chatbot output with no tells scores clean. Deslop finds habits, and many replies have none it knows: 7 of 39 dev and 8 of 19 held-out chatbot replies scored 15 or less. At least half of the held-out Claude replies scored 0.
 - It is not an AI detector. A high score means the text has habits readers associate with chatbots. People write these patterns too, and a low score says nothing about who wrote a text.
-- Two rules that are on by default do not earn their place on the committed files. Stock phrases fired on none of the 39 dev chatbot replies and on 13 of the 178 human texts; the current Claude and Gemini models seldom use the classic phrases. Too many em dashes fired on none of the dev chatbot replies and on 2 human texts. Both are still on by default. That is a judgement call by the maintainers, not something these numbers support, and it should be revisited as samples are added.
+- Two rules that are on by default do not earn their place on the committed files. Stock phrases fired on none of the 39 dev chatbot replies; the current Claude and Gemini models seldom use the classic phrases. It used to fire on 13 of the 178 human texts. The entries people plainly use too ("it's important to note", "treasure trove", "a testament to", "game-changer", "delve" and a few more) now count only when buzzwords pile up, which brought that down to 1 of 178, and the rule is a warning rather than an error. It stays on because text pasted from older and cheaper chatbots is full of these phrases. Too many em dashes fired on none of the dev chatbot replies and on 2 human texts. Both are still on by default. That is a judgement call by the maintainers, not something these numbers support, and it should be revisited as samples are added.
 - The samples are small. One human excerpt is 10% of the held-out human set.
 - The chatbot replies come from two products on one day, one reply per prompt, with default settings. Models change, and people prompt in many ways.
 - The human corpus is plain text, so the formatting rules (bold, emoji bullets, headings) are measured against the 29 Markdown excerpts only.
@@ -124,9 +126,12 @@ Em dashes and repeated openings are at least as common in human writing as in th
 
 ```bash
 npm install
-npm run eval                    # builds, then prints the tables above
-node scripts/fetch-corpus.mjs   # downloads the human corpus into corpus/cache/ (about 180 texts)
+node scripts/fetch-corpus.mjs            # downloads the human corpus into corpus/cache/ (about 180 texts)
+npm run build
+node scripts/eval.mjs --tracked-only     # prints the tables above
 ```
+
+`--tracked-only` uses `git ls-files` to skip sample files in `fixtures/` that git does not track. Outside a git checkout it says so and uses every file it finds. The downloaded corpus is never tracked, so it is always used. `npm run eval` builds and runs the script without `--tracked-only`, which is what you want while tuning with extra samples of your own.
 
 Without the downloaded corpus, the human corpus row shows no documents and everything else is the same. The script's other modes:
 
@@ -134,6 +139,7 @@ Without the downloaded corpus, the human corpus row shows no documents and every
 node scripts/eval.mjs --json            # the same numbers as JSON
 node scripts/eval.mjs --details <id>    # every finding of one rule (or "all") on the human dev files and the corpus
 node scripts/eval.mjs --misses          # dev chatbot replies that scored clean
+node scripts/eval.mjs --preset all      # every rule on, including the ones that are off by default
 ```
 
 `--details` and `--misses` look at dev files only, so they are safe to use while tuning.

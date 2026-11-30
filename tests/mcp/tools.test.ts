@@ -6,7 +6,7 @@ import { SERVER_INSTRUCTIONS } from '../../src/mcp/mcp-server.js';
 import { TOOL_NAMES, TOOLS, rewriteGuidance } from '../../src/mcp/tools.js';
 import { callTool, makeServer, meta, ok, rpc, tempDir, validate } from './helpers.js';
 
-const SLOPPY = 'Great question! We delve into why Acme grew 42% in 2024 under Dana Lee.\n\nI hope this helps!\n';
+const SLOPPY = 'Great question! We take a deep dive into why Acme grew 42% in 2024 under Dana Lee.\n\nI hope this helps!\n';
 const CLEAN = 'Acme grew 42% in 2024 under Dana Lee. The team shipped the release on time.\n';
 
 let dir: string;
@@ -89,10 +89,10 @@ describe(TOOL_NAMES.check, () => {
     const s = r.structuredContent!;
     expect(s.score).toMatchObject({ band: 'sloppy', lowConfidence: true });
     const findings = s.findings as Record<string, unknown>[];
-    expect(findings.map((f) => f.passage)).toEqual(['Great question!', 'delve', 'I hope this helps!']);
+    expect(findings.map((f) => f.passage)).toEqual(['Great question!', 'take a deep dive into', 'I hope this helps!']);
     expect(findings[1]).toMatchObject({ label: 'stock phrase', rule: 'stock-phrases', line: 1, column: 20 });
     expect(typeof findings[1]!.why).toBe('string');
-    expect(r.content[0]!.text).toContain('line 1, column 20: stock phrase: "delve"');
+    expect(r.content[0]!.text).toContain('line 1, column 20: stock phrase: "take a deep dive into"');
     expect(r.content[0]!.text).toContain('Why: ');
   });
 
@@ -157,9 +157,9 @@ describe(TOOL_NAMES.fix, () => {
   it('applies the automatic fixes and asks the host to rewrite the rest, then verify', async () => {
     const r = await expectConforming(TOOL_NAMES.fix, { path: 'post.md' });
     const s = r.structuredContent!;
-    expect(s.text).toBe('We delve into why Acme grew 42% in 2024 under Dana Lee.\n');
+    expect(s.text).toBe('We take a deep dive into why Acme grew 42% in 2024 under Dana Lee.\n');
     expect(s).toMatchObject({ fixesApplied: 2, changed: true, needsRewrite: true });
-    expect((s.findings as { passage: string }[]).map((f) => f.passage)).toEqual(['delve']);
+    expect((s.findings as { passage: string }[]).map((f) => f.passage)).toEqual(['take a deep dive into']);
     const instructions = s.instructions as string;
     expect(instructions).toContain('stock phrase');
     expect(instructions).toContain('Keep every fact, number, name and link exactly as given.');
@@ -172,7 +172,7 @@ describe(TOOL_NAMES.fix, () => {
     expect(lint(own).findings.map((f) => f.text)).toEqual([]);
     // The file itself is untouched.
     expect(await readFile(path.join(dir, 'post.md'), 'utf8')).toBe(SLOPPY);
-    expect(r.content[0]!.text).toContain('"""\nWe delve into why');
+    expect(r.content[0]!.text).toContain('"""\nWe take a deep dive into why');
   });
 
   it('needs no rewrite when the automatic fixes clear everything', async () => {
@@ -201,7 +201,7 @@ describe(TOOL_NAMES.fix, () => {
 });
 
 describe(TOOL_NAMES.verify, () => {
-  const original = 'We delve into why Acme grew 42% in 2024 under Dana Lee.\n';
+  const original = 'We take a deep dive into why Acme grew 42% in 2024 under Dana Lee.\n';
 
   it('passes a faithful rewrite and reports the score before and after', async () => {
     const r = await expectConforming(TOOL_NAMES.verify, { original, rewrite: 'We look at why Acme grew 42% in 2024 under Dana Lee.\n' });
@@ -221,7 +221,7 @@ describe(TOOL_NAMES.verify, () => {
       'length',
       'the rewrite grew the passage to',
     ],
-    ['no lint gain', 'We delve into how Acme grew 42% in 2024 under Dana Lee.\n', 'lint', 'the rewrite did not remove the flagged patterns'],
+    ['no lint gain', 'We take a deep dive into how Acme grew 42% in 2024 under Dana Lee.\n', 'lint', 'the rewrite did not remove the flagged patterns'],
     ['an unchanged text', original, 'identical', 'the rewrite changed nothing'],
     ['an empty rewrite', '   ', 'empty', 'the rewrite came back empty'],
     ['added em dashes', 'We look at why Acme grew 42% in 2024 — under Dana Lee.\n', 'em-dashes', 'the rewrite added em dashes'],
@@ -278,9 +278,10 @@ describe(TOOL_NAMES.verify, () => {
           suggestion: rewrite,
           final: rewrite,
           decision: 'accepted',
+          reviewed: true,
           model: { provider: null, model: null, mode: 'full', promptVersion: null },
           guards: { passed: true, failed: [] },
-          rules: [{ id: 'stock-phrases', severity: expect.any(String), span: [3, 8], text: 'delve' }],
+          rules: [{ id: 'stock-phrases', severity: expect.any(String), span: [3, 24], text: 'take a deep dive into' }],
         });
         expect(first.tool.rulesetHash).toMatch(/^fnv1a64:/);
         const second = JSON.parse(lines[1]!);
@@ -326,13 +327,13 @@ describe('no network', () => {
     const { dir: root, cleanup: done } = await tempDir({ 'post.md': SLOPPY });
     try {
       const s = makeServer({ cwd: root }).server;
-      const original = 'We delve into why Acme grew 42% in 2024 under Dana Lee.\n';
+      const original = 'We take a deep dive into why Acme grew 42% in 2024 under Dana Lee.\n';
       const calls: [string, Record<string, unknown>][] = [
         [TOOL_NAMES.check, { path: 'post.md' }],
         [TOOL_NAMES.check, { text: SLOPPY }],
         [TOOL_NAMES.score, { text: SLOPPY }],
         [TOOL_NAMES.fix, { path: 'post.md' }],
-        [TOOL_NAMES.verify, { original, rewrite: original.replace('delve into', 'look at'), decision: 'accepted' }],
+        [TOOL_NAMES.verify, { original, rewrite: original.replace('take a deep dive into', 'look at'), decision: 'accepted' }],
         [TOOL_NAMES.verify, { original, rewrite: 'x' }],
       ];
       for (const [name, args] of calls) {

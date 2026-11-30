@@ -66,7 +66,7 @@ jobs:
 | --- | --- | --- |
 | `max-score` | empty | Fail when any changed file scores above this (0 to 100). Empty never fails on score. |
 | `fail-on` | `never` | `error` fails on error-level findings, `warning` on any finding, `never` on none. |
-| `sarif` | `false` | Upload a SARIF report with `github/codeql-action/upload-sarif`. |
+| `sarif` | `false` | Upload a SARIF report with `github/codeql-action/upload-sarif@v4`. |
 | `files` | empty | Globs (one per line or comma separated) that replace the default extensions. Outside pull requests, every matching file is checked. |
 | `version` | this release | The prose-deslop npm version to run. |
 | `comment` | `true` | Post and update the pull request comment. |

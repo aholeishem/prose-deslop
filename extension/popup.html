@@ -59,7 +59,13 @@
 
   <footer class="foot">
     <button type="button" id="export" class="link-button">Export feedback (JSONL)</button>
-    <span id="export-note" class="foot-note"></span>
+    <button type="button" id="clear" class="link-button">Clear feedback</button>
+    <span id="clear-confirm" class="clear-confirm" role="group" aria-label="Confirm clearing feedback" hidden>
+      <span id="clear-question">Delete all saved ratings?</span>
+      <button type="button" id="clear-yes" class="link-button danger">Delete</button>
+      <button type="button" id="clear-no" class="link-button">Keep</button>
+    </span>
+    <span id="export-note" class="foot-note" aria-live="polite"></span>
     <a id="waitlist" class="pro-link" target="_blank" rel="noopener noreferrer" hidden>Deslop Pro: join the waitlist</a>
   </footer>
 </body>

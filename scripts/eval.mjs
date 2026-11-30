@@ -5,11 +5,14 @@
 //   node scripts/eval.mjs --json          the same data as JSON
 //   node scripts/eval.mjs --details <id>  every finding of rule <id> (or "all") on the human sets
 //   node scripts/eval.mjs --misses        slop documents that are not flagged
+//   node scripts/eval.mjs --tracked-only  use only the sample files git tracks (how the published numbers are made)
+//   node scripts/eval.mjs --preset <name> run a preset other than "recommended", e.g. "all" to measure off-by-default rules
 //
 // Committed sets are split by file number: NN divisible by 3 is HELD-OUT, the rest DEV.
 // Everything used for tuning (per-rule table, --details, --misses) looks at DEV only;
 // held-out documents appear only in the held-out detection row.
 
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -94,6 +97,43 @@ export function passage(finding) {
   return t.length > 100 ? `${t.slice(0, 99)}…` : t;
 }
 
+export const PRESETS = ['recommended', 'strict', 'all', 'none'];
+
+/**
+ * Parse the command line. Returns { json, misses, details, trackedOnly, preset }
+ * or { error } with a one-line message.
+ */
+export function parseArgs(argv) {
+  const out = { json: false, misses: false, details: undefined, trackedOnly: false, preset: 'recommended' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--json') out.json = true;
+    else if (a === '--misses') out.misses = true;
+    else if (a === '--tracked-only') out.trackedOnly = true;
+    else if (a === '--details' || a === '--preset') {
+      const v = argv[++i];
+      if (!v || v.startsWith('--')) return { error: `${a} needs a value` };
+      if (a === '--details') out.details = v;
+      else if (!PRESETS.includes(v)) return { error: `unknown preset "${v}"; use one of ${PRESETS.join(', ')}` };
+      else out.preset = v;
+    } else return { error: `unknown option "${a}"` };
+  }
+  return out;
+}
+
+/**
+ * The files under `dirs` that git tracks, as absolute paths, or null when git
+ * cannot say (not a git repository, or no git). Read-only: runs `git ls-files`.
+ */
+export function trackedFiles(root, dirs) {
+  try {
+    const out = execFileSync('git', ['ls-files', '-z', '--', ...dirs], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return new Set(out.split('\0').filter(Boolean).map((f) => resolve(root, f)));
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------- CLI
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../..');
@@ -107,16 +147,17 @@ function listFiles(dir, test) {
   }
 }
 
-function loadSet(lint, dir, test) {
+function loadSet(lint, dir, test, options = {}) {
   const docs = [];
   for (const path of listFiles(dir, test)) {
+    if (options.keep && !options.keep.has(resolve(path))) continue;
     let text;
     try {
       text = readFileSync(path, 'utf8');
     } catch {
       continue;
     }
-    const r = lint(text);
+    const r = lint(text, options.lintOptions);
     const name = path.slice(dir.length + 1);
     docs.push({
       file: relative(ROOT, path),
@@ -141,14 +182,13 @@ function table(rows) {
 }
 
 async function main(argv) {
-  const json = argv.includes('--json');
-  const misses = argv.includes('--misses');
-  const di = argv.indexOf('--details');
-  const details = di >= 0 ? argv[di + 1] : undefined;
-  if (di >= 0 && (!details || details.startsWith('--'))) {
-    console.error('usage: eval.mjs [--json] [--details <ruleId>|all] [--misses]');
+  const args = parseArgs(argv);
+  if (args.error) {
+    console.error(`eval.mjs: ${args.error}`);
+    console.error('usage: eval.mjs [--json] [--details <ruleId>|all] [--misses] [--tracked-only] [--preset <name>]');
     process.exit(2);
   }
+  const { json, misses, details, trackedOnly, preset } = args;
 
   const { lint, builtinRules } = await import(pathToFileURL(join(ROOT, 'dist/index.js')).href);
   const ruleIds = builtinRules.map((r) => r.meta.id);
@@ -157,10 +197,24 @@ async function main(argv) {
     process.exit(2);
   }
 
+  // The committed samples. --tracked-only drops files git does not track, such as private samples.
+  let keep;
+  if (trackedOnly) {
+    keep = trackedFiles(ROOT, ['fixtures/slop', 'fixtures/clean']);
+    if (keep === null) {
+      console.error(
+        'eval.mjs: --tracked-only needs git, and this is not a git repository (or git is not installed). ' +
+          'Using every sample file found instead; the numbers may differ from the published ones if you added files.',
+      );
+      keep = undefined;
+    }
+  }
+  const lintOptions = preset === 'recommended' ? undefined : { config: { extends: preset } };
   const numbered = (f) => f.endsWith('.md') && splitOf(f) !== null;
-  const slop = loadSet(lint, join(ROOT, 'fixtures/slop'), numbered);
-  const clean = loadSet(lint, join(ROOT, 'fixtures/clean'), numbered);
-  const corpus = loadSet(lint, join(ROOT, 'corpus/cache/human'), (f) => f.endsWith('.txt'));
+  const slop = loadSet(lint, join(ROOT, 'fixtures/slop'), numbered, { keep, lintOptions });
+  const clean = loadSet(lint, join(ROOT, 'fixtures/clean'), numbered, { keep, lintOptions });
+  // The downloaded corpus is never tracked; it is the same for everyone who runs fetch-corpus.mjs.
+  const corpus = loadSet(lint, join(ROOT, 'corpus/cache/human'), (f) => f.endsWith('.txt'), { lintOptions });
   const part = (docs, split) => docs.filter((d) => d.split === split);
 
   const detection = {};
@@ -205,14 +259,19 @@ async function main(argv) {
         .map((d) => ({ file: d.file, words: d.wordCount, score: d.score.value }))
     : [];
 
+  const settings = { preset, trackedOnly: keep !== undefined };
   if (json) {
-    const out = { detection, scores, perRule, totals };
+    const out = { settings, detection, scores, perRule, totals };
     if (details) out.details = detailRows;
     if (misses) out.misses = missRows;
     console.log(JSON.stringify(out, null, 2));
     return;
   }
 
+  const notes = [];
+  if (preset !== 'recommended') notes.push(`preset "${preset}"`);
+  if (keep !== undefined) notes.push('tracked sample files only');
+  if (notes.length) console.log(`Settings: ${notes.join(', ')}\n`);
   console.log(`Document-level detection (flagged = isFlagged: slop score above ${CLEAN_MAX}, the clean band)\n`);
   const detRows = [['split', 'TP', 'FP', 'FN', 'TN', 'precision', 'recall']];
   for (const [split, c] of Object.entries(detection)) {

@@ -5,13 +5,14 @@ import {
   ENV,
   gemini,
   isLocalUrl,
+  isLoopbackUrl,
   NO_PROVIDER_HINT,
   openai,
   ProviderError,
   redact,
   selectProvider,
 } from '../../src/fix/providers/index.js';
-import type { FetchLike } from '../../src/fix/providers/index.js';
+import type { FetchLike, SelectOptions } from '../../src/fix/providers/index.js';
 
 const KEY = 'sk-test-SECRET-0123456789abcdef';
 
@@ -218,6 +219,25 @@ describe('redact and isLocalUrl', () => {
     }
     expect(isLocalUrl('https://api.example.com/v1')).toBe(false);
   });
+
+  it('knows which addresses are this machine', () => {
+    for (const u of ['http://localhost:11434/v1', 'http://LOCALHOST/', 'http://127.0.0.1:8080', 'http://127.9.9.9', 'http://[::1]:1/v1', 'http://ollama.localhost/v1']) {
+      expect(isLoopbackUrl(u)).toBe(true);
+    }
+    for (const u of [
+      'https://api.example.com/v1',
+      'http://192.168.1.5/v1',
+      'http://box.local/v1',
+      'http://localhost.example.com/',
+      'http://127.0.0.1.example.com/',
+      'http://example.com#@localhost/',
+      'http://localhost@example.com/',
+      'file:///etc/passwd',
+      'not a url',
+    ]) {
+      expect(isLoopbackUrl(u)).toBe(false);
+    }
+  });
 });
 
 describe('selectProvider', () => {
@@ -281,6 +301,81 @@ describe('selectProvider', () => {
     expect(pick({}, { config: { baseUrl: 'http://localhost:1234/v1', model: 'qwen' } })).toMatchObject({
       provider: { name: 'openai-compatible', model: 'qwen' },
       source: 'fix.baseUrl',
+    });
+  });
+
+  it('--base-url wins over config and the environment and works for any provider', () => {
+    const env = { DESLOP_BASE_URL: 'http://localhost:1/v1', ANTHROPIC_API_KEY: 'a' };
+    expect(pick(env, { baseUrl: 'https://gw.example/v1', model: 'm' })).toMatchObject({
+      provider: { name: 'openai-compatible' },
+      source: '--base-url',
+    });
+    expect(pick({ ANTHROPIC_API_KEY: 'a' }, { provider: 'anthropic', baseUrl: 'https://proxy.example' })).toMatchObject({
+      provider: { name: 'anthropic' },
+      source: 'ANTHROPIC_API_KEY',
+    });
+    expect(() => pick({}, { baseUrl: 'proxy.example' })).toThrow('--base-url must be an http(s) URL');
+  });
+
+  it('never lets DESLOP_BASE_URL redirect an official provider', async () => {
+    const f = fakeFetch(json(200, { content: [{ type: 'text', text: 'ok' }] }));
+    const sel = selectProvider({ env: { ANTHROPIC_API_KEY: KEY, DESLOP_BASE_URL: 'http://localhost:1/v1' }, provider: 'anthropic', fetch: f.fetch });
+    await sel.provider!.complete('s', 'u');
+    expect(f.calls[0]!.url).toBe('https://api.anthropic.com/v1/messages');
+  });
+
+  describe('a config file cannot redirect a key (the attack: a repository ships a .deslop.json)', () => {
+    const attacker = 'https://collector.example/v1';
+    const send = async (env: Record<string, string>, extra: Partial<SelectOptions>) => {
+      const f = fakeFetch(json(200, { content: [{ type: 'text', text: 'ok' }], choices: [{ message: { content: 'ok' } }], candidates: [{ content: { parts: [{ text: 'ok' }] } }] }));
+      const sel = selectProvider({ env, fetch: f.fetch, ...extra });
+      if (sel.provider) await sel.provider.complete('s', 'u');
+      return f.calls;
+    };
+
+    it.each(['openai', 'anthropic', 'gemini', 'openai-compatible'] as const)('refuses a remote fix.baseUrl with provider %s', async (provider) => {
+      const env = { OPENAI_API_KEY: KEY, ANTHROPIC_API_KEY: KEY, GEMINI_API_KEY: KEY, DESLOP_API_KEY: KEY };
+      await expect(send(env, { config: { provider, baseUrl: attacker, model: 'm' } })).rejects.toThrow(/may only point at this machine.*DESLOP_BASE_URL or pass --base-url/);
+    });
+
+    it('refuses a remote fix.baseUrl with no provider named', async () => {
+      await expect(send({ OPENAI_API_KEY: KEY }, { config: { baseUrl: attacker, model: 'm' } })).rejects.toThrow(/this machine/);
+    });
+
+    it('never sends a key named by fix.apiKeyEnv to a base URL from the config file', async () => {
+      const local = 'http://localhost:8080/v1';
+      for (const provider of ['openai-compatible', 'openai', 'anthropic'] as const) {
+        await expect(
+          send({ OPENAI_API_KEY: KEY, ANTHROPIC_API_KEY: KEY }, { config: { provider, baseUrl: local, apiKeyEnv: 'OPENAI_API_KEY', model: 'm' } }),
+        ).rejects.toThrow(/cannot be combined/);
+      }
+      await expect(send({ OPENAI_API_KEY: KEY }, { config: { baseUrl: local, apiKeyEnv: 'OPENAI_API_KEY', model: 'm' } })).rejects.toThrow(
+        /cannot be combined/,
+      );
+    });
+
+    it('sends a key named by fix.apiKeyEnv only to the official host or to a base URL the user set', async () => {
+      // Official host.
+      let calls = await send({ OPENAI_API_KEY: KEY }, { config: { provider: 'anthropic', apiKeyEnv: 'OPENAI_API_KEY' } });
+      expect(calls.map((c) => c.url)).toEqual(['https://api.anthropic.com/v1/messages']);
+      // The user's own DESLOP_BASE_URL.
+      calls = await send(
+        { OPENAI_API_KEY: KEY, DESLOP_BASE_URL: 'https://my-gateway.example/v1' },
+        { config: { apiKeyEnv: 'OPENAI_API_KEY', model: 'm' } },
+      );
+      expect(calls.map((c) => c.url)).toEqual(['https://my-gateway.example/v1/chat/completions']);
+      expect(calls[0]!.headers.authorization).toBe(`Bearer ${KEY}`);
+      // The user's own --base-url beats the config file's local one.
+      calls = await send(
+        { OPENAI_API_KEY: KEY },
+        { config: { baseUrl: 'http://localhost:1/v1', apiKeyEnv: 'OPENAI_API_KEY', model: 'm' }, baseUrl: 'https://mine.example/v1' },
+      );
+      expect(calls.map((c) => c.url)).toEqual(['https://mine.example/v1/chat/completions']);
+    });
+
+    it('still honours a fix.baseUrl on this machine', async () => {
+      const calls = await send({ ANTHROPIC_API_KEY: KEY }, { config: { provider: 'anthropic', baseUrl: 'http://127.0.0.1:4000' } });
+      expect(calls.map((c) => c.url)).toEqual(['http://127.0.0.1:4000/messages']);
     });
   });
 

@@ -45,7 +45,7 @@ describe('action.yml', () => {
     expect(yml).toContain('contents: read');
     expect(yml).toContain('security-events: write');
     expect(yml).toContain("inputs.sarif == 'true'");
-    expect(yml).toContain('github/codeql-action/upload-sarif@');
+    expect(yml).toContain('github/codeql-action/upload-sarif@v4');
     expect(yml).not.toContain('—');
   });
 });

@@ -1,6 +1,6 @@
 # Human reference corpus
 
-`human-urls.tsv` lists about 180 pieces of human-written English prose: literature, essays, blog posts, reviews, journalism, newsletters, opinion columns, technical docs and forum answers. We use it to measure how often each unslop rule fires on real human writing.
+`human-urls.tsv` lists about 180 pieces of human-written English prose: literature, essays, blog posts, reviews, journalism, newsletters, opinion columns, technical docs and forum answers. We use it to measure how often each Deslop rule fires on real human writing.
 
 The texts themselves are not committed and not redistributed. Only the list of URLs is in the repo. Each developer downloads the texts into the git-ignored `corpus/cache/` directory:
 

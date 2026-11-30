@@ -57,6 +57,28 @@ export function redact(text: string, secrets: readonly (string | undefined)[] = 
   return out.replace(KEY_SHAPES, '[redacted]');
 }
 
+/**
+ * Whether a URL points at this machine: `localhost`, a `.localhost` name,
+ * 127.0.0.0/8 or [::1]. Stricter than `isLocalUrl`, which also counts the
+ * local network. A base URL read from a config file must pass this.
+ */
+export function isLoopbackUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    return (
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host === '::1' ||
+      /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a URL points at this machine or the local network (private ranges, `.local`). */
 export function isLocalUrl(url: string): boolean {
   try {
     const host = new URL(url).hostname.replace(/^\[|\]$/g, '');

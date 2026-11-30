@@ -21,7 +21,16 @@ const valid = [
   // inside code, URLs and quotes nothing counts
   'Call `delve()` to walk the tree. See https://example.com/delve-into-tapestry for details.',
   '> Let us delve into the rich tapestry of history.\n\nThat quote is from a chatbot transcript.',
-  // allow by key covers inflections
+  // phrases people use too are counted only when buzzwords pile up (the eval corpus has each in human writing)
+  'We delved into the archives for a week.',
+  'This is a real game-changer for small shops.',
+  'The festival is a testament to the town and its people.',
+  "It's worth noting that the café closes early on Sundays.",
+  'Without further ado, here is the list.',
+  'It’s important to note that prices vary.',
+  'The museum is a treasure trove of maps.',
+  'It is a multi-faceted problem with no single cause.',
+  'The governor played a pivotal role in the deal.',
 ];
 
 const longEssay = (() => {
@@ -34,17 +43,13 @@ const longEssay = (() => {
 const invalid: [string, string[]][] = [
   ["In today's fast-paced world, every team needs a plan.", ["In today's fast-paced world"]],
   ["Let's delve into the data.", ["Let's delve into"]],
-  ['We delved into the archives for a week.', ['delved']],
-  ['This is a real game-changer for small shops.', ['game-changer']],
   ['Unlock the full potential of your morning routine.', ['Unlock the full potential of']],
-  ['The festival is a testament to the rich tapestry of local culture.', ['a testament to', 'rich tapestry']],
-  ["It's worth noting that the café closes early on Sundays.", ["It's worth noting that"]],
+  ['The festival is a testament to the rich tapestry of local culture.', ['rich tapestry']],
+  ['The tower stands as a testament to their skill.', ['stands as a testament']],
   ['As an AI language model, I cannot predict the weather.', ['As an AI language model']],
   ["Whether you're a beginner or a seasoned pro, this guide helps.", ["Whether you're a beginner or a seasoned pro"]],
-  ['Our multifaceted approach builds synergy across teams.', ['multifaceted', 'synergy']],
+  ['Our multifaceted approach builds synergy across teams.', ['synergy']],
   ['Look no further than our ever-evolving landscape of tools.', ['Look no further', 'ever-evolving landscape']],
-  ['Without further ado, here is the list.', ['Without further ado']],
-  ['It’s important to note that prices vary.', ['It’s important to note that']],
 ];
 
 describe('stock-phrases', () => {
@@ -88,6 +93,23 @@ describe('stock-phrases', () => {
     expect(r.message).toBe('Buzzwords pile up (6 buzzwords in 16 words): robust, leverage, moreover, and 3 more.');
   });
 
+  it('counts the demoted phrases in the buzzword pile', () => {
+    const text = "It's important to note that this game-changer is a testament to our robust, seamless design.";
+    const [r] = run(stockPhrases, text);
+    expect(r?.summary).toBe('5 buzzwords in 15 words');
+    expect(r?.spans?.map((sp) => text.slice(sp.start, sp.end))).toEqual([
+      "It's important to note that",
+      'game-changer',
+      'a testament to',
+      'robust',
+      'seamless',
+    ]);
+  });
+
+  it('is a warning by default', () => {
+    expect(stockPhrases.meta.defaultSeverity).toBe('warn');
+  });
+
   it('respects weak thresholds', () => {
     const text = 'A robust and seamless plan. It is crucial.';
     expect(run(stockPhrases, text)).toHaveLength(1);
@@ -114,7 +136,7 @@ describe('stock-phrases', () => {
   });
 
   it('allow suppresses an exact matched text', () => {
-    expect(passages(stockPhrases, 'They delve. They delved.', { allow: ['Delved'] })).toEqual(['delve']);
+    expect(passages(stockPhrases, 'They synergize. They synergized.', { allow: ['Synergized'] })).toEqual(['synergize']);
   });
 
   it('ban flags extra literal phrases', () => {
@@ -124,9 +146,9 @@ describe('stock-phrases', () => {
   });
 
   it('reports offsets into the original text, past Markdown markup', () => {
-    const text = '## Intro\n\nThis is **a game-changer** for us.';
+    const text = '## Intro\n\nThis is **a paradigm shift** for us.';
     const [r] = run(stockPhrases, text);
-    expect(r?.text).toBe('game-changer');
-    expect(r?.start).toBe(text.indexOf('game-changer'));
+    expect(r?.text).toBe('paradigm shift');
+    expect(r?.start).toBe(text.indexOf('paradigm shift'));
   });
 });

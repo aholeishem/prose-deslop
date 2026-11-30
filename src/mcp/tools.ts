@@ -73,9 +73,9 @@ const NOT_A_DETECTOR =
   'hedging stacks, em dash runs and similar). It is not an AI detector: it cannot tell who or what wrote a text, ' +
   'and a person can trip it too.';
 
-const SCORE_MEANING = `The score runs from 0 to 99; higher means more of these patterns. Bands: ${BANDS.map((b, i) => {
+const SCORE_MEANING = `The score runs from 0 to 100; higher means more of these patterns. Bands: ${BANDS.map((b, i) => {
   const from = i === 0 ? 0 : BANDS[i - 1]!.max + 1;
-  return `${b.band} ${from} to ${Math.min(b.max, 99)}`;
+  return `${b.band} ${from} to ${b.max}`;
 }).join(', ')}.`;
 
 // ---------------------------------------------------------------- schemas
@@ -102,7 +102,7 @@ const sourceInput = { type: 'object' as const, properties: sourceProperties, add
 const scoreSchema = {
   type: 'object',
   properties: {
-    value: { type: 'integer', minimum: 0, maximum: 99, description: 'Higher means more patterns.' },
+    value: { type: 'integer', minimum: 0, maximum: 100, description: 'Higher means more patterns.' },
     band: { type: 'string', enum: BANDS.map((b) => b.band) },
     lowConfidence: { type: 'boolean', description: 'True when the text is too short for the number to mean much.' },
   },
@@ -647,6 +647,8 @@ function recordFeedback(a: FeedbackArgs): { recorded: boolean; path?: string; no
     unit: { start: 0, end: a.original.length, line: 1 },
     suggestion: a.rewrite,
     decision: a.decision,
+    // The host passes the user's own decision on this one rewrite.
+    reviewed: true,
     final,
     rules: a.before.findings.map((f) => ({ id: f.ruleId, severity: f.severity, span: [f.start, f.end] as [number, number], text: f.text })),
     model: { provider: null, model: null, mode: 'full', promptVersion: null },

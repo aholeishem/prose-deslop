@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 // @ts-ignore -- plain .mjs script without type declarations
-import { CLEAN_MAX, confusion, distribution, isFlagged, passage, percentile, ratio, ruleStats, splitOf } from '../../scripts/eval.mjs';
+import { CLEAN_MAX, confusion, distribution, isFlagged, parseArgs, passage, percentile, ratio, ruleStats, splitOf, trackedFiles } from '../../scripts/eval.mjs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { BANDS } from '../../src/core/score.js';
 
 describe('splitOf', () => {
@@ -112,5 +115,45 @@ describe('passage', () => {
     const long = passage({ text: 'w '.repeat(80) });
     expect(long.length).toBe(100);
     expect(long.endsWith('…')).toBe(true);
+  });
+});
+
+describe('parseArgs', () => {
+  it('reads every option', () => {
+    expect(parseArgs([])).toEqual({ json: false, misses: false, details: undefined, trackedOnly: false, preset: 'recommended' });
+    expect(parseArgs(['--tracked-only', '--preset', 'all', '--details', 'stock-phrases', '--json', '--misses'])).toEqual({
+      json: true,
+      misses: true,
+      details: 'stock-phrases',
+      trackedOnly: true,
+      preset: 'all',
+    });
+  });
+
+  it('refuses a missing value, an unknown preset or an unknown option', () => {
+    expect(parseArgs(['--preset'])).toMatchObject({ error: '--preset needs a value' });
+    expect(parseArgs(['--details', '--json'])).toMatchObject({ error: '--details needs a value' });
+    expect(parseArgs(['--preset', 'loose'])).toMatchObject({ error: expect.stringContaining('unknown preset "loose"') });
+    expect(parseArgs(['--trackedonly'])).toMatchObject({ error: 'unknown option "--trackedonly"' });
+  });
+});
+
+describe('trackedFiles', () => {
+  it('lists the files git tracks in this repository', () => {
+    const root = path.resolve(import.meta.dirname, '../..');
+    const tracked = trackedFiles(root, ['fixtures/slop']);
+    expect(tracked).not.toBeNull();
+    expect(tracked!.has(path.join(root, 'fixtures/slop/01-linkedin-first-year-pm.md'))).toBe(true);
+    expect([...tracked!].every((f) => f.startsWith(path.join(root, 'fixtures/slop')))).toBe(true);
+  });
+
+  it('returns null outside a git repository', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'deslop-eval-'));
+    try {
+      await writeFile(path.join(dir, 'a.md'), 'x');
+      expect(trackedFiles(dir, ['.'])).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

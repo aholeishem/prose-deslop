@@ -16,6 +16,7 @@ const base: FeedbackInput = {
   unit: { start, end },
   suggestion: 'The terrain is vast.',
   decision: 'accepted',
+  reviewed: true,
   rules: [{ id: 'stock-phrases', severity: 'warn', span: [start + 4, start + 13], text: 'landscape' }],
   model: { provider: 'anthropic', model: 'claude-sonnet-5-5', mode: 'spans', promptVersion: 'p1' },
   guards: { passed: true, failed: [] },
@@ -40,6 +41,7 @@ describe('makeFeedbackRecord', () => {
       suggestion: 'The terrain is vast.',
       final: 'The terrain is vast.',
       decision: 'accepted',
+      reviewed: true,
       rules: base.rules,
       model: base.model,
       guards: { passed: true, failed: [] },
@@ -48,6 +50,11 @@ describe('makeFeedbackRecord', () => {
     expect(r.context.before).toHaveLength(300);
     expect(r.context.after).toHaveLength(300);
     expect(FEEDBACK_SCHEMA).toBe('deslop.feedback/v1');
+  });
+
+  it('keeps whether a person reviewed the rewrite', () => {
+    expect(makeFeedbackRecord({ ...base, reviewed: false }).reviewed).toBe(false);
+    expect(makeFeedbackRecord(base).reviewed).toBe(true);
   });
 
   it('sets final from the decision', () => {

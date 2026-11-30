@@ -9,7 +9,7 @@ This page says exactly what leaves your machine, when, and where it goes, for ea
 | Surface | What leaves your machine | When | Where it goes |
 | --- | --- | --- | --- |
 | Terminal, checking | Nothing | Never | Nowhere |
-| Terminal, rewriting | Flagged passages and their paragraphs, or the whole document with `--full` | After you answer yes or review, or pass `--fix` or `--dry-run` | The model provider you configured |
+| Terminal, rewriting | Flagged passages and their paragraphs, or the whole document with `--full` | After you answer yes or review, or pass `--fix` or `--dry-run` (a dry run sends the same text; it only skips writing) | The model provider you configured |
 | Chrome extension | A follow-up message in the chat you are looking at | When you click the Deslop button | That chatbot's own service, as any message you type would |
 | Web page | Nothing | Never | Nowhere |
 | MCP server | Nothing from Deslop itself | Never | Nowhere; your MCP host decides what its model sees |
@@ -27,7 +27,7 @@ A model is called only in these cases:
 
 - you answer yes or review at the "Deslop it?" question;
 - you pass `--fix`, or use the `fix` command;
-- you pass `--dry-run`, which asks the model for rewrites so it can show them, and then writes and records nothing.
+- you pass `--dry-run`. A dry run sends exactly what a real run sends, because it needs the model's rewrites to show them as diffs; it then writes and records nothing. Add `--no-model` to a dry run to see only the automatic fixes and send nothing.
 
 `--no-model` turns model calls off completely; you still get the automatic fixes.
 
@@ -40,9 +40,11 @@ What is sent, in one request per batch of up to six passages:
 
 With `--full`, or `"mode": "full"` in the config, the whole document is sent instead.
 
-Where it goes is the one provider Deslop picked from your flags, your config and your environment: Anthropic (`api.anthropic.com`), OpenAI (`api.openai.com`), Google Gemini (`generativelanguage.googleapis.com`), or the address in `DESLOP_BASE_URL` or `fix.baseUrl`. A local model at a `localhost` address never leaves your machine. Each provider handles what you send under its own terms.
+Where it goes is the one provider Deslop picked from your flags, your config and your environment: Anthropic (`api.anthropic.com`), OpenAI (`api.openai.com`), Google Gemini (`generativelanguage.googleapis.com`), or the address in `--base-url`, `DESLOP_BASE_URL` or `fix.baseUrl`. A local model at a `localhost` address never leaves your machine. Each provider handles what you send under its own terms.
 
-Your API key is read from an environment variable when the request is made. It goes only in the request header to that provider. It is never written to the config, the feedback log, the output or an error message, and the config refuses a value that looks like a key.
+A config file can only name an address on this machine (`localhost`, a `.localhost` name, `127.x.x.x` or `[::1]`). Any other `fix.baseUrl` in a config file is an error, so a repository you clone cannot route your text and your key to a server of its choosing. A remote address has to come from you: `DESLOP_BASE_URL` in your environment or `--base-url` on the command line.
+
+Your API key is read from an environment variable when the request is made. It goes only in the request header to that provider. A config file may choose which variable holds the key (`fix.apiKeyEnv`), but a key chosen that way is only sent to the provider's own address or to a base URL you set with `DESLOP_BASE_URL` or `--base-url`, never to one from a config file. It is never written to the config, the feedback log, the output or an error message, and the config refuses a value that looks like a key.
 
 ## The feedback log
 
@@ -53,11 +55,12 @@ Each line records:
 - the time, a random id, the Deslop version and a fingerprint of the rule settings;
 - the file path, relative to that folder, the language and whether it is Markdown or plain text;
 - the original passage, the model's rewrite, the text you kept, and your decision (accepted, rejected or edited);
+- whether you looked at that rewrite on its own before deciding (`reviewed`);
 - up to 300 characters of the text before and after the passage;
 - which rules fired and on which words;
 - the provider and model names, the guard results and the scores before and after.
 
-It never records your API key. A line is written when you accept, reject or edit a rewrite in review, and for each rewrite applied by yes or `--fix`, which are recorded as accepted. `--dry-run` writes nothing, and neither do automatic fixes on their own.
+It never records your API key. A line is written when you accept, reject or edit a rewrite in review, with `reviewed: true`. Each rewrite applied by yes, `--fix` or "accept all" is recorded as accepted with `reviewed: false`, because nobody judged it on its own (the one on screen when you choose "accept all" counts as reviewed). If you use the log to build preference pairs, use only records with `reviewed: true`. `--dry-run` writes nothing, and neither do automatic fixes on their own.
 
 When Deslop creates the `.deslop` folder, it puts a `.gitignore` containing `*` inside, so git leaves the log out of your commits unless you change that.
 
@@ -75,7 +78,7 @@ The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`, and as
 
 - Checking: the extension reads each reply on the page and checks it inside your browser. It makes no network requests of its own, and its pages are locked down so they cannot make any.
 - The Deslop button: when you click it, the extension types a follow-up message into that chat's message box and sends it, asking the chatbot for a cleaner rewrite of its last reply. The message contains the flagged passages and the instructions. It goes to the chatbot's service under your own account, like any message you type there. The first click asks you to confirm. Nothing is sent unless you click.
-- Ratings: the thumbs up and down after a rewrite save the reply and the rewrite to the extension's local storage in your browser, in the same format as the terminal's feedback log. The toolbar popup can export them as a file. They are never uploaded. Removing the extension deletes them.
+- Ratings: the thumbs up and down after a rewrite save the reply and the rewrite to the extension's local storage in your browser, in the same format as the terminal's feedback log. The toolbar popup can export them as a file, and its Clear feedback button deletes them after you confirm. They are never uploaded. Removing the extension deletes them too.
 - Settings: the extension also stores which sites you switched it off on and whether you have confirmed the first-click note.
 - The waitlist link in the popup opens a web page in a new tab. The extension sends nothing to it.
 

@@ -24,6 +24,7 @@ describe('feedback records from the thumbs', () => {
     expect(r.ts).toBe('2026-11-30T12:00:00.000Z');
     expect(r.source).toBe('extension');
     expect(r.decision).toBe('accepted');
+    expect(r.reviewed).toBe(true);
     expect(r.original).toBe(before.text);
     expect(r.suggestion).toBe(after.text);
     expect(r.final).toBe(after.text);
@@ -45,6 +46,7 @@ describe('feedback records from the thumbs', () => {
   it('thumbs down: rejected, so the final text is the original (as the schema defines)', () => {
     const r = thumbRecord({ before, after, thumb: 'down' });
     expect(r.decision).toBe('rejected');
+    expect(r.reviewed).toBe(true);
     expect(r.suggestion).toBe(after.text);
     expect(r.final).toBe(before.text);
     expect(r.scores.final).toBe(before.score);

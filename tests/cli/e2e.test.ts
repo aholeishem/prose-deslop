@@ -51,7 +51,7 @@ describe('end to end with a local OpenAI-compatible server', () => {
     expect(r.code).toBe(0);
     expect(await readFile(file, 'utf8')).toBe('We dig in.\n\nThe terrain of 2026 at [docs](https://a.io).\n');
     expect(seen).toEqual([{ path: '/v1/chat/completions', auth: undefined, model: 'llama3.3' }]);
-    expect(r.stdout).toContain('rewrote 1 passage with openai-compatible llama3.3 (DESLOP_BASE_URL); kept all 1 number, 1 link');
+    expect(r.stdout).toContain('rewrote 1 passage with openai-compatible llama3.3 (DESLOP_BASE_URL); kept the number and the link');
     const log = (await readFile(path.join(dir, '.deslop', 'feedback.jsonl'), 'utf8')).trim().split('\n');
     expect(log).toHaveLength(1);
   });

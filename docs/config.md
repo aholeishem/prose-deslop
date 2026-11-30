@@ -15,7 +15,7 @@ For each file it checks, Deslop looks in the file's folder for these names, in t
 
 If the folder has none, it tries the parent folder, then the one above, up to the root of the file system. Only one config file applies to a file; configs in parent folders are not merged in. Text from stdin uses the config found from the current folder.
 
-A `.js` or `.mjs` config is an ES module whose default export is the config object:
+A `.js` or `.mjs` config is an ES module whose default export is the config object. Loading it runs its code:
 
 ```js
 // deslop.config.mjs
@@ -30,6 +30,12 @@ Two flags change the search:
 - `--no-config` ignores config files and runs the defaults.
 
 Paths in `ignore`, `overrides` and `plugins` are relative to the folder that holds the config file.
+
+### Config files run with your permissions
+
+A config file travels with the repository it sits in, so whoever wrote the repository wrote the config. Two parts of it run code: a `deslop.config.js` or `deslop.config.mjs` file is imported, and every file in `plugins` is imported, both with your permissions, as with ESLint, Prettier and any other tool whose config is JavaScript. Only run Deslop in repositories you trust, or pass `--no-config` (or `--config` with a file of your own) in one you do not.
+
+A JSON config runs no code, and Deslop limits what it can do with your API key; see [`fix`](#fix).
 
 ## A full example
 
@@ -131,7 +137,7 @@ Globs, relative to the config file's folder, for files to skip. A glob with no s
 { "ignore": ["CHANGELOG.md", "drafts", "vendor/**"] }
 ```
 
-When you pass a folder, Deslop reads only `.md`, `.mdx`, `.markdown` and `.txt` files and skips `node_modules` and folders whose names start with a dot. A glob on the command line matches files of any type, so give it an extension: `"docs/**/*.md"`.
+When you pass a folder, Deslop reads only `.md`, `.mdx`, `.markdown` and `.txt` files and skips `node_modules` and folders whose names start with a dot. A glob on the command line keeps the same four types, so `"docs/*"` skips the images in `docs/`. To check another type, end the glob in its extension (`"docs/**/*.rst"`) or name the file directly.
 
 ### `overrides`
 
@@ -193,7 +199,7 @@ Settings for model rewrites. Your API key never goes in this file.
 | --- | --- | --- |
 | `provider` | from the environment | `"anthropic"`, `"openai"`, `"gemini"` or `"openai-compatible"`. |
 | `model` | per provider | The model id. The defaults are `claude-sonnet-5-5` for Anthropic, `gpt-6.2-sol` for OpenAI and `gemini-3.8-flash` for Gemini. An OpenAI-compatible server has no default: set `model` or `DESLOP_MODEL`. |
-| `baseUrl` | the provider's own API | An `http` or `https` address. For `openai-compatible` it is required (or `DESLOP_BASE_URL`); for the others it replaces the provider's own address, and your key is sent there. |
+| `baseUrl` | the provider's own API | The address of a model server on this machine: `localhost`, a `.localhost` name, `127.0.0.1` (any `127.x.x.x`) or `[::1]`, over `http` or `https`. For `openai-compatible` a base URL is required, here or from `DESLOP_BASE_URL` or `--base-url`; for the other providers it replaces the provider's own address. Any other address in a config file is an error. |
 | `apiKeyEnv` | the provider's usual variable | The name of the environment variable that holds the key, such as `"MY_TEAM_ANTHROPIC_KEY"`. Deslop refuses a value that looks like a key. |
 | `mode` | `"spans"` | `"spans"` rewrites only the flagged sentences. `"full"` rewrites the whole document and sends all of it to the provider, like `--full`. |
 
@@ -201,7 +207,17 @@ Settings for model rewrites. Your API key never goes in this file.
 { "fix": { "provider": "anthropic", "apiKeyEnv": "MY_TEAM_ANTHROPIC_KEY" } }
 ```
 
-The order of precedence is: `--provider` and `--model` first, then this section, then the environment (`DESLOP_BASE_URL`, then `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`). `DESLOP_MODEL` sets the model when neither `--model` nor `fix.model` does.
+The order of precedence is: `--provider`, `--model` and `--base-url` first, then this section, then the environment (`DESLOP_BASE_URL`, then `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`). `DESLOP_MODEL` sets the model when neither `--model` nor `fix.model` does. `DESLOP_BASE_URL` is the address of an OpenAI-compatible server; to send Anthropic, OpenAI or Gemini requests through a proxy, pass `--base-url`.
+
+#### Where your key can go
+
+A repository can ship a config file, and you may run Deslop in a repository you did not write. So a config file cannot send your key anywhere you did not choose:
+
+- `fix.baseUrl` in a config file must point at this machine. Anything else, `https://llm.example.com` or a machine on your network, stops the run with an error that names the file. To use a remote server, set `DESLOP_BASE_URL` in your own environment or pass `--base-url`.
+- `fix.apiKeyEnv` picks which variable the key is read from, but that key is only ever sent to the provider's own address (such as `api.anthropic.com`) or to a base URL from `DESLOP_BASE_URL` or `--base-url`. A config file that sets both `apiKeyEnv` and `baseUrl` is an error, unless `--base-url` overrides the base URL.
+- A key from the usual variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `DESLOP_API_KEY`) can be sent to a `fix.baseUrl` on this machine, to whatever server you run there.
+
+This applies to every config file, including one you pass with `--config`.
 
 ### `feedback`
 

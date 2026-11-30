@@ -15,7 +15,11 @@ export interface PhraseEntry {
 
 const WORD = '[\\p{L}-]+';
 
-/** Multi-word clichés. Always flagged. */
+/**
+ * Multi-word clichés. Always flagged. An entry stays here only while it fires
+ * on almost no human writing in the eval corpus; ones that people plainly use
+ * too ("it's important to note", "treasure trove") are in WEAK_WORDS instead.
+ */
 export const PHRASES: readonly PhraseEntry[] = [
   {
     key: "in today's fast-paced world",
@@ -31,12 +35,6 @@ export const PHRASES: readonly PhraseEntry[] = [
     key: 'ever-evolving landscape',
     pattern: 'ever(?:-| )(?:evolving|changing|shifting) (?:landscape|world|realm|field|industry|space)',
   },
-  { key: "it's worth noting", pattern: "it(?:'s| is) worth (?:noting|mentioning|highlighting|pointing out)(?: that)?" },
-  {
-    key: "it's important to note",
-    pattern:
-      "it(?:'s| is) (?:important|crucial|essential|vital) to (?:note|remember|recognize|recognise|keep in mind)(?: that)?",
-  },
   { key: "let's dive in", pattern: "(?:let's|let us) dive (?:right in|in|into|deeper)" },
   { key: "let's delve", pattern: "(?:let's|let us) delve(?: into| deeper)?" },
   { key: "let's unpack", pattern: "(?:let's|let us) unpack" },
@@ -45,7 +43,6 @@ export const PHRASES: readonly PhraseEntry[] = [
     key: 'dive into the world of',
     pattern: '(?:dive|dives|diving|step|steps|stepping|delve|delves|delving) into the (?:fascinating |exciting |wonderful )?(?:world|realm) of',
   },
-  { key: 'game-changer', pattern: 'game(?:-| )chang(?:er|ers|ing)' },
   {
     key: 'unlock the power of',
     pattern: 'unlock(?:s|ed|ing)? the (?:full |true |real )?(?:power|potential) of',
@@ -67,9 +64,7 @@ export const PHRASES: readonly PhraseEntry[] = [
     key: 'navigate the complexities of',
     pattern: 'navigat(?:e|es|ed|ing) the (?:complexities|intricacies|nuances|labyrinth|maze) of',
   },
-  { key: 'a testament to', pattern: '(?:a|an|the) (?:true |enduring |lasting |living |powerful )?testament to' },
   { key: 'rich tapestry', pattern: '(?:rich|vibrant|intricate) tapestr(?:y|ies)' },
-  { key: 'in the realm of', pattern: 'in the realm of' },
   { key: 'look no further', pattern: 'look no further' },
   {
     key: 'embark on a journey',
@@ -85,8 +80,6 @@ export const PHRASES: readonly PhraseEntry[] = [
     pattern:
       "in this (?:article|post|blog post|guide|piece|essay),? (?:we'll|we will|I'll|I will) (?:explore|dive into|delve into|unpack|uncover|take a deep dive)",
   },
-  { key: 'without further ado', pattern: 'without further ado' },
-  { key: 'treasure trove', pattern: 'treasure troves?' },
   { key: 'seamlessly integrate', pattern: 'seamless(?:ly)? integrat(?:e|es|ed|ing|ion|ions)' },
   // Not "elevate your legs", which is first-aid advice.
   { key: 'elevate your', pattern: 'elevat(?:e|es|ing) your(?! (?:legs?|feet|foot|arms?|head|knees?|ankles?|hands?))' },
@@ -112,7 +105,6 @@ export const PHRASES: readonly PhraseEntry[] = [
   { key: "here's the kicker", pattern: "here's the kicker" },
   { key: 'imagine a world where', pattern: 'imagine a world where' },
   { key: 'unwavering commitment', pattern: 'unwavering (?:commitment|dedication)' },
-  { key: 'pivotal role', pattern: 'play(?:s|ed|ing)? a pivotal role' },
   { key: 'a world of possibilities', pattern: '(?:a|the) world of possibilities' },
   { key: 'the possibilities are endless', pattern: 'the possibilities are (?:endless|limitless)' },
   { key: 'meticulously crafted', pattern: 'meticulously (?:crafted|curated|designed)' },
@@ -157,9 +149,7 @@ export const PHRASES: readonly PhraseEntry[] = [
 
 /** Single words that are rare in ordinary human writing. Always flagged. */
 export const STRONG_WORDS: readonly PhraseEntry[] = [
-  { key: 'delve', pattern: 'delv(?:e|es|ed|ing)' },
   { key: 'tapestry', pattern: 'tapestr(?:y|ies)' },
-  { key: 'multifaceted', pattern: 'multi-?faceted' },
   { key: 'ever-evolving', pattern: 'ever(?:-| )evolving' },
   { key: 'synergy', pattern: 'synerg(?:y|ies|istic|i[sz]e|i[sz]es|i[sz]ed|i[sz]ing)' },
 ];
@@ -170,10 +160,26 @@ const FIGURATIVE_LANDSCAPE =
   '(?:digital|business|competitive|marketing|tech|technology|technological|regulatory|political|media|cultural|educational|financial|economic|healthcare|evolving|changing|shifting|current|modern|global|startup|security|threat|content|investment|retail|corporate|job|employment|professional|online|AI|software|industry|SEO) landscape';
 
 /**
- * Words that are normal on their own but pile up in machine text.
+ * Words and phrases that are normal on their own but pile up in machine text.
  * Flagged only above a density threshold.
  */
 export const WEAK_WORDS: readonly PhraseEntry[] = [
+  // Moved here from the always-flagged lists: each turned up in pre-2022 human
+  // writing in the eval corpus (essays, news, reviews), used in the plain way.
+  {
+    key: "it's important to note",
+    pattern:
+      "it(?:'s| is) (?:important|crucial|essential|vital) to (?:note|remember|recognize|recognise|keep in mind)(?: that)?",
+  },
+  { key: "it's worth noting", pattern: "it(?:'s| is) worth (?:noting|mentioning|highlighting|pointing out)(?: that)?" },
+  { key: 'game-changer', pattern: 'game(?:-| )chang(?:er|ers|ing)' },
+  { key: 'a testament to', pattern: '(?:a|an|the) (?:true |enduring |lasting |living |powerful )?testament to' },
+  { key: 'without further ado', pattern: 'without further ado' },
+  { key: 'treasure trove', pattern: 'treasure troves?' },
+  { key: 'delve', pattern: 'delv(?:e|es|ed|ing)' },
+  { key: 'multifaceted', pattern: 'multi-?faceted' },
+  // "pivotal role" and "in the realm of" are covered by "pivotal" and "realm" below.
+
   { key: 'leverage', pattern: 'leverag(?:e|es|ed|ing)' },
   { key: 'robust', pattern: 'robust(?:ly|ness)?' },
   { key: 'seamless', pattern: 'seamless(?:ly)?' },

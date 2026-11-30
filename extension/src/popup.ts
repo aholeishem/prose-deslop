@@ -2,7 +2,7 @@
 /**
  * The toolbar popup: a small paste-and-score box for text that is not in a
  * chatbot, the on/off switch for the current site, the feedback export and
- * the waitlist link. Same engine and look as the web page.
+ * clear, and the waitlist link. Same engine and look as the web page.
  */
 
 import { buildRewritePrompt } from '../../src/core/deslop-prompt.js';
@@ -15,7 +15,7 @@ import { capitalize, summarizeFindings, timesText } from '../../src/browser/summ
 import { siteForHost } from './adapters.js';
 import { copyText } from './composer.js';
 import { toJsonl } from './record.js';
-import { readFeedback, readSiteOn, writeSiteOn } from './settings.js';
+import { clearFeedback, readFeedback, readSiteOn, writeSiteOn } from './settings.js';
 
 const DEBOUNCE_MS = 140;
 const CONFIRM_MS = 2200;
@@ -221,6 +221,42 @@ $('export').addEventListener('click', async () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   note.textContent = `${records.length} ${records.length === 1 ? 'record' : 'records'} exported.`;
+});
+
+/* ---------- Clearing feedback, after an inline confirmation ---------- */
+
+const clearButton = $<HTMLButtonElement>('clear');
+const clearConfirm = $('clear-confirm');
+
+function closeConfirm(): void {
+  clearConfirm.hidden = true;
+  clearButton.hidden = false;
+}
+
+clearButton.addEventListener('click', async () => {
+  const note = $('export-note');
+  const count = (await readFeedback()).length;
+  if (count === 0) {
+    note.textContent = 'No saved ratings to clear.';
+    return;
+  }
+  note.textContent = '';
+  $('clear-question').textContent = `Delete ${count === 1 ? 'the 1 saved rating' : `all ${count} saved ratings`}? This cannot be undone.`;
+  clearButton.hidden = true;
+  clearConfirm.hidden = false;
+  $<HTMLButtonElement>('clear-no').focus();
+});
+
+$('clear-no').addEventListener('click', () => {
+  closeConfirm();
+  clearButton.focus();
+});
+
+$('clear-yes').addEventListener('click', async () => {
+  const removed = await clearFeedback();
+  closeConfirm();
+  clearButton.focus();
+  $('export-note').textContent = `${removed} ${removed === 1 ? 'rating' : 'ratings'} deleted.`;
 });
 
 /* ---------- Waitlist link ---------- */

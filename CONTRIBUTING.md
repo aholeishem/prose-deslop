@@ -180,7 +180,7 @@ node scripts/eval.mjs --details hedging-stacks
 
 The per-rule table shows, for the dev chatbot replies, the dev human excerpts and the downloaded human corpus, how many documents the rule fired on and how often per 1,000 words. Run `node scripts/fetch-corpus.mjs` once first, or the corpus column stays empty. `--details` prints every passage the rule flagged in human writing, with file and line. Read each one: either it is a real false positive (add it to `valid` and tighten the rule) or the human writer really did stack two hedges, which still counts against the rule. `--misses` lists dev chatbot replies that scored clean, which is where to look for habits nobody covers yet.
 
-To measure a rule that is off by default, set its `defaultSeverity` to `'warn'` while you measure, and put it back afterwards.
+To measure a rule that is off by default, add `--preset all`, which runs every rule. To get the numbers exactly as [how it was tested](docs/how-it-was-tested.md) publishes them, add `--tracked-only`, which leaves out sample files git does not track.
 
 The bar for being on by default, on dev files:
 
@@ -200,7 +200,7 @@ Most lists live in `src/lang/en/`: `stock-phrases.ts`, `openers.ts`, `closers.ts
 2. Add a sentence that uses it to the rule's `invalid` tests, and a human sentence that comes close but should pass to `valid`.
 3. Run `node scripts/eval.mjs --details <rule-id>` and check the phrase does not fire on human writing. A phrase that shows up in pre-2022 essays and news is a normal phrase, not a chatbot habit, however tired it sounds.
 
-In `stock-phrases.ts`, phrases in `PHRASES` and `STRONG_WORDS` are always flagged, and words in `WEAK_WORDS` are flagged only when several pile up. When a word is common in ordinary writing, it belongs in the weak list.
+In `stock-phrases.ts`, phrases in `PHRASES` and `STRONG_WORDS` are always flagged, and words in `WEAK_WORDS` are flagged only when several pile up. When a word or phrase is common in ordinary writing (the eval's `--details` shows it in the human corpus), it belongs in the weak list.
 
 ## Reporting a false positive
 

@@ -24,6 +24,7 @@ const record = (n: number) =>
     unit: { start: 0, end: 10 },
     suggestion: `Rewrite ${n}.`,
     decision: 'accepted',
+    reviewed: true,
   });
 
 describe('FeedbackLog', () => {

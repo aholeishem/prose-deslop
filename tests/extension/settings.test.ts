@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   appendFeedback,
+  clearFeedback,
   isSiteOn,
   KEYS,
   onSiteSwitch,
@@ -101,6 +102,20 @@ describe('storage wrappers', () => {
     await appendFeedback(r2);
     expect((await readFeedback()).map((r) => r.id)).toEqual(['1', '2']);
     expect(Object.keys(chrome.data)).toEqual([KEYS.feedback]);
+  });
+
+  it('clears the stored feedback records and says how many there were', async () => {
+    const chrome = fakeChrome();
+    vi.stubGlobal('chrome', chrome);
+    const side = { text: 'a', score: 50, band: 'sloppy', findings: [] };
+    await appendFeedback(thumbRecord({ before: side, after: { ...side, text: 'b', score: 0 }, thumb: 'up', id: '1' }));
+    await appendFeedback(thumbRecord({ before: side, after: { ...side, text: 'c', score: 0 }, thumb: 'down', id: '2' }));
+    await writeSiteOn('claude.ai', false);
+    expect(await clearFeedback()).toBe(2);
+    expect(await readFeedback()).toEqual([]);
+    // Only the ratings go; the site switches stay.
+    expect(await readSiteOn('claude.ai')).toBe(false);
+    expect(await clearFeedback()).toBe(0);
   });
 
   it('works without chrome.storage (a plain page): defaults, no throw', async () => {

@@ -11,9 +11,9 @@ The server reads files relative to the folder the host starts it in, usually the
 | Tool | What it does |
 | --- | --- |
 | `deslop_check` | Lists each flagged passage with its line, column and the reason, plus the score. Takes `text` or `path`. Read-only. |
-| `deslop_score` | Returns the score alone (0 to 99, higher means more patterns). Read-only. |
+| `deslop_score` | Returns the score alone (0 to 100, higher means more patterns). Read-only. |
 | `deslop_fix` | Applies the automatic fixes and returns the fixed text, what is left, and instructions for the host to rewrite the rest. Writes no files. |
-| `deslop_verify` | Checks a rewrite against its original: numbers, names, links and code kept, length in bounds, fewer patterns. Can log the user's decision to `.deslop/feedback.jsonl`. |
+| `deslop_verify` | Checks a rewrite against its original: numbers, names, links and code kept, length in bounds, fewer patterns. Can log the user's decision to `.deslop/feedback.jsonl`, marked `reviewed: true` because the user judged that one rewrite. |
 
 It is a style check for patterns common in machine-written prose. It cannot tell who wrote a text.
 
@@ -49,7 +49,7 @@ Most hosts read the same `mcpServers` block:
 One message per line on stdin and stdout. A host using the 2026-07-28 revision sends its version with each request:
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deslop_score","arguments":{"text":"We delve into the data."},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deslop_score","arguments":{"text":"Let's delve into the data."},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}
 ```
 
 The reply, shortened:

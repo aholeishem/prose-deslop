@@ -8,7 +8,7 @@ Each finding adds to the slop score: the rule's weight for each flagged passage,
 
 | Rule | Id | Category | Default | Automatic fix |
 | --- | --- | --- | --- | --- |
-| [Stock phrase](#stock-phrase-stock-phrases) | `stock-phrases` | phrases | on (error) | no |
+| [Stock phrase](#stock-phrase-stock-phrases) | `stock-phrases` | phrases | on (warning) | no |
 | [Filler opener](#filler-opener-filler-openers) | `filler-openers` | tone | on (error) | yes |
 | [Contrast framing](#contrast-framing-contrast-construction) | `contrast-construction` | structure | on (warning) | no |
 | [Too many em dashes](#too-many-em-dashes-em-dash-density) | `em-dash-density` | formatting | on (warning) | no |
@@ -31,7 +31,7 @@ Clichés and buzzwords that chatbots overuse.
 Why it matters: Chatbots reach for the same handful of phrases, so readers now take them as a sign nobody wrote the text.
 
 - Category: phrases
-- Default: On, as an error.
+- Default: On, as a warning.
 - Automatic fix: no; a model rewrite can fix it
 - Score weight: 3
 - Languages: en
@@ -48,7 +48,7 @@ In a config file:
 ```json
 {
   "rules": {
-    "stock-phrases": ["error", {"ban": ["synergy"], "allow": ["game-changer"]}]
+    "stock-phrases": ["warn", {"ban": ["synergy"], "allow": ["game-changer"]}]
   }
 }
 ```

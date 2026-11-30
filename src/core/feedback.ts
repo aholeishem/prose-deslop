@@ -11,8 +11,11 @@ export type FeedbackDecision = 'accepted' | 'rejected' | 'edited';
 
 /**
  * One decision on one rewrite, as appended to `.deslop/feedback.jsonl` (CLI)
- * or kept in extension storage. Preference pairs fall out directly: accepted
- * means suggestion beats original, rejected the reverse, edited means final beats both.
+ * or kept in extension storage. Preference pairs fall out of the records with
+ * `reviewed: true`: accepted means suggestion beats original, rejected the
+ * reverse, edited means final beats both. Records with `reviewed: false` were
+ * applied in bulk (`--fix`, "yes", "accept all") without anyone judging each
+ * rewrite, so they say nothing about preference.
  */
 export interface FeedbackRecord {
   schema: typeof FEEDBACK_SCHEMA;
@@ -29,6 +32,12 @@ export interface FeedbackRecord {
   /** Equals suggestion when accepted, original when rejected, the user's text when edited. */
   final: string;
   decision: FeedbackDecision;
+  /**
+   * True when a person looked at this rewrite and made this decision on it
+   * (review mode, a thumbs click, an MCP host passing the user's decision);
+   * false when it was applied in bulk without being looked at.
+   */
+  reviewed: boolean;
   rules: { id: string; severity: Severity; span: [number, number]; text: string }[];
   /** Null fields when no model call was made by this tool (the extension asks the chatbot itself). */
   model: { provider: string | null; model: string | null; mode: 'spans' | 'full' | null; promptVersion: string | null };
@@ -48,6 +57,8 @@ export interface FeedbackInput {
   unit: { start: number; end: number; line?: number };
   suggestion: string;
   decision: FeedbackDecision;
+  /** Whether a person judged this one rewrite. See `FeedbackRecord.reviewed`. */
+  reviewed: boolean;
   /** Required when edited; otherwise derived from the decision. */
   final?: string;
   rules?: FeedbackRecord['rules'];
@@ -104,6 +115,7 @@ export function makeFeedbackRecord(input: FeedbackInput): FeedbackRecord {
     suggestion: input.suggestion,
     final,
     decision: input.decision,
+    reviewed: input.reviewed,
     rules: input.rules ?? [],
     model: {
       provider: input.model?.provider ?? null,

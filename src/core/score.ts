@@ -4,7 +4,7 @@ import type { Finding, Rule } from './types.js';
 export type ScoreBand = 'clean' | 'mixed' | 'sloppy';
 
 export interface Score {
-  /** 0 to 99 in practice (the curve never reaches 100); higher means more slop. */
+  /** 0 to 100; higher means more slop. 100 needs a text dense with findings from many rules. */
   value: number;
   band: ScoreBand;
   /** The text is too short for the number to mean much. */
@@ -53,8 +53,8 @@ function passages(finding: Pick<Finding, 'spans'>): number {
  * Each rule contributes weight x min(passages, cap). The sum is divided by the
  * length in hundreds of words (never less than SCORE_MIN_WORDS, so a short
  * reply is judged as if it were that long rather than blown up), then passed
- * through 100 x (1 - e^(-raw / k)), which approaches but never reaches 100
- * (the shown value tops out at 99).
+ * through 100 x (1 - e^(-raw / k)) and rounded. The curve approaches 100, and
+ * a text dense enough to come within half a point of it shows 100.
  */
 export function score(
   findings: readonly Pick<Finding, 'ruleId' | 'spans'>[],
@@ -80,8 +80,7 @@ export function score(
   const hundreds = Math.max(wordCount, SCORE_MIN_WORDS) / 100;
   const raw = total / hundreds;
   const exact = 100 * (1 - Math.exp(-raw / SCORE_K));
-  // The curve only approaches 100; rounding must not get there either.
-  const value = Math.min(99, Math.max(0, Math.round(exact)));
+  const value = Math.min(100, Math.max(0, Math.round(exact)));
 
   const byRule: Record<string, number> = {};
   for (const [id, p] of points) byRule[id] = Math.round(((value * p) / total) * 10) / 10;
