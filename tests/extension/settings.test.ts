@@ -6,11 +6,11 @@ import {
   KEYS,
   onSiteSwitch,
   readFeedback,
-  readSendConfirmed,
+  readRewriteConfirmed,
   readSiteOn,
   setSiteOn,
   siteChange,
-  writeSendConfirmed,
+  writeRewriteConfirmed,
   writeSiteOn,
 } from '../../extension/src/settings.js';
 import { thumbRecord } from '../../extension/src/record.js';
@@ -87,9 +87,9 @@ describe('storage wrappers', () => {
 
   it('remembers the one-time confirmation', async () => {
     vi.stubGlobal('chrome', fakeChrome());
-    expect(await readSendConfirmed()).toBe(false);
-    await writeSendConfirmed();
-    expect(await readSendConfirmed()).toBe(true);
+    expect(await readRewriteConfirmed()).toBe(false);
+    await writeRewriteConfirmed();
+    expect(await readRewriteConfirmed()).toBe(true);
   });
 
   it('appends feedback records under one key', async () => {
@@ -122,6 +122,6 @@ describe('storage wrappers', () => {
     vi.stubGlobal('chrome', undefined);
     expect(await readSiteOn('chatgpt.com')).toBe(true);
     expect(await readFeedback()).toEqual([]);
-    await expect(writeSendConfirmed()).resolves.toBeUndefined();
+    await expect(writeRewriteConfirmed()).resolves.toBeUndefined();
   });
 });

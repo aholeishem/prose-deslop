@@ -1,13 +1,13 @@
 /**
  * Feedback records for a thumbs click, in the shared schema
  * (`src/core/feedback.ts`), with source "extension" and no model fields:
- * the extension never calls a model, the chatbot did the rewrite.
+ * the model runs behind the Deslop rewrite API, which the extension never sees into.
  */
 
 import { resolveRules } from '../../src/core/config.js';
 import { makeFeedbackRecord, rulesetHash, type FeedbackRecord } from '../../src/core/feedback.js';
 import { builtinRules } from '../../src/rules/index.js';
-import type { Side } from './pairing.js';
+import type { Finding } from '../../src/core/types.js';
 
 /** Keep in step with extension/manifest.json (a test checks they match). */
 export const EXTENSION_VERSION = '0.1.0';
@@ -17,6 +17,14 @@ let cachedHash: string | undefined;
 export function extensionRulesetHash(): string {
   cachedHash ??= rulesetHash(resolveRules({}, builtinRules));
   return cachedHash;
+}
+
+/** One side of a rewrite: the reply as it was, or as rewritten. */
+export interface Side {
+  text: string;
+  score: number;
+  band: string;
+  findings: Finding[];
 }
 
 export interface ThumbInput {

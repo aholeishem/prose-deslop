@@ -7,7 +7,8 @@
 //
 // Targets:
 //   site       site/app.ts -> site/dist/, and the page's CSP rewritten from the config
-//   extension  extension/src/{content,popup}.ts -> extension/dist/, plus the manifest,
+//   extension  extension/src/{content,popup,background}.ts -> extension/dist/, plus the manifest
+//              (with the rewrite API's origin from src/browser/config.ts added),
 //              popup.html, CSS and generated PNG icons, so extension/dist/ loads
 //              with "Load unpacked" in chrome://extensions
 //   zip        extension/dist/ -> extension/deslop-<version>.zip for the Chrome Web
@@ -78,7 +79,22 @@ async function writeSitePolicy() {
   if (next !== html) await writeFile(file, next);
 }
 
-const EXTENSION_STATIC = ['manifest.json', 'popup.html', 'popup.css', 'content.css'];
+const EXTENSION_STATIC = ['popup.html', 'popup.css', 'content.css'];
+
+/**
+ * The manifest with the rewrite API's origin added: to host_permissions, so
+ * the background worker may call it, and to connect-src, the only place the
+ * extension may connect to.
+ */
+function manifestFor(manifest, apiUrl) {
+  const origin = new URL(apiUrl).origin;
+  const csp = manifest.content_security_policy.extension_pages.replace(/connect-src [^;]*/, `connect-src ${origin}`);
+  return {
+    ...manifest,
+    host_permissions: [...manifest.host_permissions, `${origin}/*`],
+    content_security_policy: { ...manifest.content_security_policy, extension_pages: csp },
+  };
+}
 
 /** Start extension/dist/ from empty, so nothing stale ships. */
 async function cleanExtension() {
@@ -89,6 +105,9 @@ async function cleanExtension() {
 /** Copy the manifest, HTML and CSS next to the bundles, and draw the icons. */
 async function copyExtensionStatic() {
   for (const file of EXTENSION_STATIC) await copyFile(at('extension', file), at('extension/dist', file));
+  const config = await loadConfig();
+  const manifest = JSON.parse(await readFile(at('extension/manifest.json'), 'utf8'));
+  await writeFile(at('extension/dist/manifest.json'), `${JSON.stringify(manifestFor(manifest, config.REWRITE_API_URL), null, 2)}\n`);
   await writeIcons(at('extension/dist'));
 }
 
@@ -110,7 +129,11 @@ const TARGETS = {
     after: writeSitePolicy,
   },
   extension: {
-    entryPoints: { content: at('extension/src/content.ts'), popup: at('extension/src/popup.ts') },
+    entryPoints: {
+      content: at('extension/src/content.ts'),
+      popup: at('extension/src/popup.ts'),
+      background: at('extension/src/background.ts'),
+    },
     outdir: at('extension/dist'),
     // Chrome only; the highlight API it relies on arrived in Chrome 105.
     target: ['chrome109'],

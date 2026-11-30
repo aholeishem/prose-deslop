@@ -10,7 +10,7 @@
  * - Claude (claude.ai): UNVERIFIED. No field notes exist; the selectors are
  *   best knowledge and have not been checked against the live page. The self
  *   check below makes a wrong guess show "Deslop can't read this page layout
- *   yet" and makes the Deslop button copy instead of send, so it fails safe.
+ *   yet", so it fails safe.
  */
 
 import type { ExtractOptions } from './extract.js';
@@ -33,8 +33,6 @@ export interface SiteAdapter {
   userTurns(doc: Document): HTMLElement[];
   /** The composer the person types into, or null when it cannot be found. */
   composer(doc: Document): HTMLElement | null;
-  /** The send button, when there is one to click. */
-  sendButton(doc: Document): HTMLElement | null;
   /** Site-specific extraction rules (widget chrome to drop, inline buttons to keep). */
   extractOptions: ExtractOptions;
   /** The pill goes right after this element. */
@@ -94,8 +92,6 @@ const CHATGPT = {
   user: '[data-content-search-unit-key$=":user"]',
   // inferred: the composer is a ProseMirror contenteditable (#prompt-textarea in earlier builds), inside a form.
   composer: '#prompt-textarea, form div.ProseMirror[contenteditable="true"], form [contenteditable="true"][role="textbox"], form textarea',
-  // observed: a button named "Send" (disabled while empty); its selector is inferred.
-  send: 'button[data-testid="send-button"], button[aria-label="Send"], button[aria-label="Send prompt"]',
   // observed: the "Writing" widget; its draft lives in a ProseMirror inside it.
   widget: '[data-client-defined-widget]',
   widgetDraft: '.ProseMirror',
@@ -142,9 +138,6 @@ const chatgpt: SiteAdapter = {
     return all(doc, CHATGPT.user);
   },
   composer: chatgptComposer,
-  sendButton(doc) {
-    return first(doc, CHATGPT.send);
-  },
   extractOptions: {
     skip(node) {
       const el = asElement(node);
@@ -177,8 +170,6 @@ const GEMINI = {
   copy: 'button[aria-label*="Copy"], button[mattooltip*="Copy"]',
   // observed: this selector found and focused the composer.
   composer: 'rich-textarea .ql-editor, [aria-label="Enter a prompt for Gemini"]',
-  // inferred: no send button was ever observed; Enter submitted. These are guesses, with Enter as the fallback.
-  send: 'button[aria-label="Send message"], button.send-button',
   // observed: widgets whose text is not part of the reply (notes section 8).
   drop: [
     'sources-carousel-inline',
@@ -221,9 +212,6 @@ const gemini: SiteAdapter = {
   composer(doc) {
     return first(doc, GEMINI.composer);
   },
-  sendButton(doc) {
-    return first(doc, GEMINI.send);
-  },
   extractOptions: {
     skip(node) {
       const el = asElement(node);
@@ -254,8 +242,6 @@ const CLAUDE = {
   user: '[data-testid="user-message"]',
   // UNVERIFIED: a ProseMirror contenteditable composer.
   composer: 'div.ProseMirror[contenteditable="true"], [contenteditable="true"][aria-label*="prompt" i]',
-  // UNVERIFIED: send button.
-  send: 'button[aria-label="Send message" i], button[aria-label="Send Message"]',
 };
 
 const claude: SiteAdapter = {
@@ -276,9 +262,6 @@ const claude: SiteAdapter = {
   },
   composer(doc) {
     return first(doc, CLAUDE.composer);
-  },
-  sendButton(doc) {
-    return first(doc, CLAUDE.send);
   },
   extractOptions: {
     skip(node) {
@@ -327,7 +310,7 @@ export function selectSite(hostname: string, override: string | null | undefined
 export type LayoutStatus =
   /** Everything Deslop needs was found (or there is nothing to find yet). */
   | 'ok'
-  /** Replies can be read, but the composer cannot: the button copies instead of sending. */
+  /** Replies can be read, but the composer cannot. Everything still works; the composer only helps tell a chat page apart. */
   | 'no-composer'
   /** The page looks like a chat, yet no replies can be found: the layout probably changed. */
   | 'unreadable';
@@ -348,7 +331,7 @@ export const LAYOUT_GRACE_MS = 8000;
 /**
  * Judge whether the adapter can read the page. Pure, so it is tested directly.
  *
- * - No composer but replies found: the pill works; the button falls back to copying.
+ * - No composer but replies found: everything works.
  * - People messages but no replies, nothing being written, for a while: unreadable.
  * - No composer and no replies at all, for a while: unreadable (every chat page has a composer).
  */

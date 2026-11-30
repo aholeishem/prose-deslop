@@ -36,6 +36,7 @@
     "build:site": "node scripts/build-web.mjs site",
     "build:extension": "node scripts/build-web.mjs extension",
     "zip:extension": "node scripts/build-web.mjs extension zip",
+    "serve:api": "npm run build && node dist/server/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "npm run build && node scripts/eval.mjs",

@@ -36,6 +36,23 @@ function sentenceEnd(doc: Document, end: number): number {
   return end + doc.prose.slice(end, nl === -1 ? undefined : nl).trimEnd().length;
 }
 
+/** What each form does and what to write instead, so two different framings never get the same note. */
+const FORM_ADVICE: Record<string, string> = {
+  dash: 'Denies a claim nobody made, then reveals the "real" one after a dash. Drop the denial and say what it is.',
+  'full-stop': 'Plays the first idea down ("not just X") so the next sentence sounds bigger. Start with the second sentence.',
+  fragments: 'Slogan fragments ("No X. No Y. Just Z."). Say it in a full sentence.',
+  'less-more': 'A "less X, more Y" seesaw. Say the one thing you mean.',
+  'not-only-but-also': '"Not only... but also" dresses up a plain "and". Use "and".',
+  'not-just-but': '"Not just X but Y" turns a plain list into a reveal. Name both things plainly.',
+  comma: '"It\'s not X, it\'s Y" corrects a claim nobody made. Say what it is.',
+  'two-sentences': 'Denies X in one sentence, then restates it as Y in the next. Keep only the second sentence.',
+  'not-x-but-x': '"Not that X, but that Y" sets up a contrast nobody asked for. Say Y directly.',
+  'comma-not': 'Tacks ", not X" on the end to sound decisive. Cut the tail unless someone really thinks X.',
+  'verb-restart': '"They don\'t X. They X Y." Repeats the verb for a twist. Say Y directly.',
+  elliptical: 'A slogan-style pair ("Plans change. Purpose doesn\'t."). Write it as one plain sentence.',
+  'more-than-just': '"More than just a..." is a sales line. Say what it is.',
+};
+
 export const contrastConstruction = defineRule<ContrastConstructionOptions>({
   meta: {
     id: 'contrast-construction',
@@ -63,22 +80,17 @@ export const contrastConstruction = defineRule<ContrastConstructionOptions>({
     const allowance = Math.max(1, Math.round((words / 500) * ctx.options.maxPer500Words));
     const repeated = hits.length > allowance;
 
+    let nth = 0;
     for (const hit of hits) {
+      nth++;
+      const advice = FORM_ADVICE[hit.form] ?? 'Sets up a claim nobody made, then corrects it. Say what it is.';
       if (hit.tier === 'reveal') {
-        ctx.report({
-          start: hit.start,
-          end: hit.end,
-          message:
-            hit.form === 'fragments'
-              ? 'Slogan fragments ("No X. No Y. Just Z."). Say it in a full sentence.'
-              : 'Knocks down a claim nobody made. Say what it is.',
-          data: { form: hit.form },
-        });
+        ctx.report({ start: hit.start, end: hit.end, message: advice, data: { form: hit.form } });
       } else if (repeated) {
         ctx.report({
           start: hit.start,
           end: hit.end,
-          message: `Contrast framing again: ${hits.length} in ${words} words, where ${allowance} would do.`,
+          message: `${advice} (${nth} of ${hits.length} contrast framings in ${words} words; ${allowance} would do.)`,
           data: { form: hit.form, count: hits.length, allowance },
         });
       }

@@ -13,7 +13,7 @@ import { CARD_WATERMARK, SITE_URL } from '../../src/browser/config.js';
 import { renderMarked } from '../../src/browser/marks.js';
 import { capitalize, summarizeFindings, timesText } from '../../src/browser/summary.js';
 import { siteForHost } from './adapters.js';
-import { copyText } from './composer.js';
+import { copyText } from './clipboard.js';
 import { toJsonl } from './record.js';
 import { clearFeedback, readFeedback, readSiteOn, writeSiteOn } from './settings.js';
 

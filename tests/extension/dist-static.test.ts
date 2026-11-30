@@ -18,7 +18,8 @@ const NAMESPACES = [
   'http://www.w3.org/2000/xmlns/',
   'http://www.w3.org/1998/Math/MathML',
 ];
-const CONFIGURED = [config.CHROME_STORE_URL, config.WAITLIST_FORM_ACTION, config.REPO_URL, config.SITE_URL].filter(Boolean);
+const CONFIGURED = [config.CHROME_STORE_URL, config.WAITLIST_FORM_ACTION, config.REPO_URL, config.SITE_URL, config.REWRITE_API_URL].filter(Boolean);
+const API_ORIGIN = new URL(config.REWRITE_API_URL).origin;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -33,7 +34,7 @@ describe('the built extension', () => {
   }, 60_000);
 
   it('has everything "Load unpacked" needs', () => {
-    for (const f of ['manifest.json', 'content.js', 'content.css', 'popup.html', 'popup.js', 'popup.css']) {
+    for (const f of ['manifest.json', 'content.js', 'content.css', 'popup.html', 'popup.js', 'popup.css', 'background.js']) {
       expect(existsSync(join(dist, f)), f).toBe(true);
     }
     const manifest = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
@@ -66,11 +67,22 @@ describe('the built extension', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('never calls the network APIs', () => {
+  it('calls the network only from the background worker, and only the rewrite API', () => {
     for (const file of ['content.js', 'popup.js']) {
       const code = readFileSync(join(dist, file), 'utf8');
       expect(code, file).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource/);
     }
+    const worker = readFileSync(join(dist, 'background.js'), 'utf8');
+    expect(worker).toMatch(/\bfetch\(/);
+    expect(worker).not.toMatch(/XMLHttpRequest|WebSocket|sendBeacon|EventSource/);
+    expect([...worker.matchAll(/https?:\/\/[^\s"'`)<>\\]*/g)].map((m) => m[0])).toEqual([config.REWRITE_API_URL]);
+  });
+
+  it('adds the rewrite API, and only it, to the built manifest', () => {
+    const built = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
+    expect(built.host_permissions).toEqual([...HOSTS, `${API_ORIGIN}/*`]);
+    expect(built.content_security_policy.extension_pages).toContain(`connect-src ${API_ORIGIN};`);
+    expect(built.background).toEqual({ service_worker: 'background.js' });
   });
 });
 
@@ -84,17 +96,17 @@ describe('the manifest', () => {
     expect(manifest.description.length).toBeLessThanOrEqual(132);
   });
 
-  it('asks for storage and the three hosts only, with no background worker', () => {
+  it('asks for storage and the three hosts only (the build adds the rewrite API)', () => {
     expect(manifest.permissions).toEqual(['storage']);
     expect(manifest.host_permissions).toEqual(HOSTS);
     expect(manifest.optional_permissions).toBeUndefined();
-    expect(manifest.background).toBeUndefined();
+    expect(manifest.background).toEqual({ service_worker: 'background.js' });
     expect(manifest.web_accessible_resources).toBeUndefined();
     expect(manifest.content_scripts).toHaveLength(1);
     expect(manifest.content_scripts[0].matches).toEqual(HOSTS);
   });
 
-  it('has a strict extension-page CSP that forbids connections', () => {
+  it('has a strict extension-page CSP that forbids connections until the build allows the API', () => {
     const csp: string = manifest.content_security_policy.extension_pages;
     const directives = new Map(
       csp.split(';').map((d) => {

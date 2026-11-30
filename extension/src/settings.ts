@@ -3,7 +3,8 @@
  * The little the extension stores, all in chrome.storage.local:
  *
  * - `deslop.sites`: { [host]: false } for sites switched off (on is the default).
- * - `deslop.sendConfirmed`: true once the person agreed to the one-time note.
+ * - `deslop.rewriteConfirmed`: true once the person agreed to the one-time note
+ *   about sending a reply's text to the rewrite service.
  * - `deslop.feedback`: FeedbackRecord[], appended on each thumbs click.
  *
  * The pure helpers at the top are tested; the async ones wrap chrome.storage.
@@ -14,7 +15,7 @@ import { withRecord } from './record.js';
 
 export const KEYS = {
   sites: 'deslop.sites',
-  sendConfirmed: 'deslop.sendConfirmed',
+  rewriteConfirmed: 'deslop.rewriteConfirmed',
   feedback: 'deslop.feedback',
 } as const;
 
@@ -80,12 +81,12 @@ export async function writeSiteOn(host: string, on: boolean): Promise<void> {
   await write(KEYS.sites, setSiteOn(await read<SiteSwitches>(KEYS.sites), host, on));
 }
 
-export async function readSendConfirmed(): Promise<boolean> {
-  return (await read<boolean>(KEYS.sendConfirmed)) === true;
+export async function readRewriteConfirmed(): Promise<boolean> {
+  return (await read<boolean>(KEYS.rewriteConfirmed)) === true;
 }
 
-export async function writeSendConfirmed(): Promise<void> {
-  await write(KEYS.sendConfirmed, true);
+export async function writeRewriteConfirmed(): Promise<void> {
+  await write(KEYS.rewriteConfirmed, true);
 }
 
 export async function readFeedback(): Promise<FeedbackRecord[]> {

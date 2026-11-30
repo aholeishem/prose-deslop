@@ -1,6 +1,6 @@
 # Privacy
 
-Deslop has no telemetry, no account and no server of its own. Checking text, scoring it and showing the underlines all happen on your machine. Text leaves your machine only when you ask for a rewrite, and then it goes to a service you chose.
+Deslop has no telemetry and no account. Checking text, scoring it and showing the underlines all happen on your machine. Text leaves your machine only when you ask for a rewrite: from the terminal it goes to the model provider you chose, and from the Chrome extension it goes to the Deslop rewrite API.
 
 This page says exactly what leaves your machine, when, and where it goes, for each way of using Deslop. It describes the code in this repository; nothing here is published yet.
 
@@ -10,7 +10,7 @@ This page says exactly what leaves your machine, when, and where it goes, for ea
 | --- | --- | --- | --- |
 | Terminal, checking | Nothing | Never | Nowhere |
 | Terminal, rewriting | Flagged passages and their paragraphs, or the whole document with `--full` | After you answer yes or review, or pass `--fix` or `--dry-run` (a dry run sends the same text; it only skips writing) | The model provider you configured |
-| Chrome extension | A follow-up message in the chat you are looking at | When you click the Deslop button | That chatbot's own service, as any message you type would |
+| Chrome extension | The text of the one reply you clicked Deslop on | When you click the Deslop button | The Deslop rewrite API, which passes it to its model provider |
 | Web page | Nothing | Never | Nowhere |
 | MCP server | Nothing from Deslop itself | Never | Nowhere; your MCP host decides what its model sees |
 | GitHub Action | A comment with scores and flagged passages, and a SARIF report if you turn it on | On each pull request run | GitHub, with the workflow's token |
@@ -74,10 +74,11 @@ To delete it, delete the file, or the whole `.deslop` folder. Nothing else keeps
 
 ## Chrome extension
 
-The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`, and asks for no other site and no permission besides local storage.
+The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`. Besides those sites and local storage it asks only for access to the Deslop rewrite API (`REWRITE_API_URL` in `src/browser/config.ts`).
 
-- Checking: the extension reads each reply on the page and checks it inside your browser. It makes no network requests of its own, and its pages are locked down so they cannot make any.
-- The Deslop button: when you click it, the extension types a follow-up message into that chat's message box and sends it, asking the chatbot for a cleaner rewrite of its last reply. The message contains the flagged passages and the instructions. It goes to the chatbot's service under your own account, like any message you type there. The first click asks you to confirm. Nothing is sent unless you click.
+- Checking: the extension reads each reply on the page and checks it inside your browser. Checking makes no network requests.
+- The Deslop button: when you click it, the extension's background worker sends the text of that one reply to the Deslop rewrite API, which rewrites it with its model provider and sends the rewrite back. The rewrite is shown in place of the reply on your screen only; nothing is posted in the chat, and the chat's own copy is untouched. The first click asks you to confirm. Nothing is sent unless you click. The background worker is the only part of the extension that may connect anywhere, and its policy allows that one address only.
+- The rewrite API (`src/server`) keeps the text in memory for the length of the request and does not log it; its access log has the method, path, status and time.
 - Ratings: the thumbs up and down after a rewrite save the reply and the rewrite to the extension's local storage in your browser, in the same format as the terminal's feedback log. The toolbar popup can export them as a file, and its Clear feedback button deletes them after you confirm. They are never uploaded. Removing the extension deletes them too.
 - Settings: the extension also stores which sites you switched it off on and whether you have confirmed the first-click note.
 - The waitlist link in the popup opens a web page in a new tab. The extension sends nothing to it.

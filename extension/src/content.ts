@@ -5,23 +5,24 @@
  * API (no changes inside the reply's DOM), and puts a pill under it with the
  * score and the Deslop button.
  *
- * Nothing here talks to the network. The only thing it ever sends is the
- * follow-up message, typed into the chat's own composer, after a click.
+ * Nothing here talks to the network. A Deslop click hands the reply's text to
+ * the background worker, which asks the Deslop rewrite API; the rewrite is then
+ * shown in place of the reply, in a copy of its DOM. Nothing is posted in the
+ * chat, and the original stays one click away.
  */
 
-import { buildFollowUpPrompt } from '../../src/core/deslop-prompt.js';
 import { fnv1a64 } from '../../src/core/feedback.js';
 import { lint } from '../../src/core/linter.js';
 import type { Finding, LintResult } from '../../src/core/types.js';
 import { copyCanvas, renderCard } from '../../src/browser/card.js';
 import { CARD_WATERMARK } from '../../src/browser/config.js';
-import { segmentText } from '../../src/browser/segments.js';
-import { layoutStatus, selectSite, textOfTurnBefore, type LayoutStatus, type SiteAdapter } from './adapters.js';
-import { copyText, sendThroughComposer } from './composer.js';
+import { segmentText, spansOf } from '../../src/browser/segments.js';
+import { layoutStatus, selectSite, type LayoutStatus, type SiteAdapter } from './adapters.js';
+import { copyText } from './clipboard.js';
 import { extract, mapIsLive, spanToBoundaries, type DomNode, type Extracted } from './extract.js';
-import { Pairing, type Side } from './pairing.js';
-import { thumbRecord } from './record.js';
-import { appendFeedback, onSiteSwitch, readSendConfirmed, readSiteOn, writeSendConfirmed } from './settings.js';
+import { thumbRecord, type Side } from './record.js';
+import { applyToDom, REWRITE_MESSAGE, type RewriteReply, type RewriteRequest } from './rewrite.js';
+import { appendFeedback, onSiteSwitch, readRewriteConfirmed, readSiteOn, writeRewriteConfirmed } from './settings.js';
 import { Notice, Pill, Tooltip, themeOf, type Theme, type TipItem } from './ui.js';
 
 /** Wait this long after the last DOM change before looking. */
@@ -32,13 +33,14 @@ const STABLE_MS = 600;
 const LINT_BUDGET_MS = 40;
 
 export const CONFIRM_QUESTION =
-  'Deslop will send a follow-up message in this chat asking for a cleaner rewrite. Continue?';
+  "Deslop will send this reply's text to the Deslop rewrite service and show the rewrite here. Nothing is posted in the chat. Continue?";
 export const UNREADABLE = "Deslop can't read this page layout yet.";
-const COPY_NOTE = "Deslop can't read this page layout yet, so the button copies the request for you to paste.";
 
 interface Item {
   range: Range;
   findings: Finding[];
+  /** For each finding, "k of n" when it covers n passages and this is the k-th. */
+  positions: (string | undefined)[];
   severity: 'error' | 'warn';
 }
 
@@ -55,11 +57,22 @@ interface ReplyState {
   items: Item[];
   theme: Theme;
   pill: Pill | null;
-  before: Side | null;
+  /** The rewrite, once Deslop was clicked and the API answered. */
+  rewrite: Rewrite | null;
+  busy: boolean;
   thumb: 'up' | 'down' | null;
   recordId: string | undefined;
-  /** The Deslop button fell back to copying for this reply. */
-  copyMode: boolean;
+}
+
+interface Rewrite {
+  /** Wraps the rewritten copy of the reply; sits right after the reply. */
+  host: HTMLElement;
+  copy: HTMLElement;
+  before: Side;
+  after: Side;
+  extracted: Extracted;
+  items: Item[];
+  showing: 'rewrite' | 'original';
 }
 
 const HIGHLIGHTS = ['deslop-warn', 'deslop-error', 'deslop-warn-dark', 'deslop-error-dark', 'deslop-active'] as const;
@@ -76,7 +89,6 @@ function sideOf(s: ReplyState): Side | null {
 class Controller {
   private states = new Map<HTMLElement, ReplyState>();
   private cache = new Map<string, LintResult>();
-  private pairing = new Pairing();
   private tooltip = new Tooltip();
   private notice = new Notice();
   private on = false;
@@ -89,6 +101,9 @@ class Controller {
   private hovered: Item | null = null;
   private pointer: { x: number; y: number } | null = null;
   private frame = 0;
+  /** Rules whose general explanation has been shown, and the passage it was shown on. */
+  private explained = new Set<string>();
+  private explainedOn = new Map<string, Item>();
 
   constructor(private readonly adapter: SiteAdapter) {}
 
@@ -127,7 +142,10 @@ class Controller {
   }
 
   private teardown(): void {
-    for (const s of this.states.values()) s.pill?.host.remove();
+    for (const s of this.states.values()) {
+      s.pill?.host.remove();
+      this.dropRewrite(s);
+    }
     this.states.clear();
     this.clearHighlights();
     this.tooltip.remove();
@@ -149,10 +167,10 @@ class Controller {
       // A different chat: indexes start over.
       this.path = location.pathname;
       this.teardown();
-      this.pairing.reset();
     }
     const doc = document;
-    const replies = this.adapter.replies(doc);
+    // Our rewritten copies carry the reply's own classes; they are never replies themselves.
+    const replies = this.adapter.replies(doc).filter((el) => !el.closest('deslop-rewrite'));
     const composer = this.adapter.composer(doc);
     const turns = this.adapter.userTurns(doc);
     this.updateStatus(replies.length, turns.length, composer !== null, now);
@@ -165,6 +183,7 @@ class Controller {
     for (const [el, s] of this.states) {
       if (!live.has(el) || !el.isConnected) {
         s.pill?.host.remove();
+        s.rewrite?.host.remove();
         if (s.items.length > 0) highlightsDirty = true;
         this.states.delete(el);
       }
@@ -177,7 +196,7 @@ class Controller {
       if (!s) {
         s = {
           el, index: i, signature: '', changedAt: now, lintedSignature: null, extracted: null, result: null,
-          items: [], theme: 'light', pill: null, before: null, thumb: null, recordId: undefined, copyMode: false,
+          items: [], theme: 'light', pill: null, rewrite: null, busy: false, thumb: null, recordId: undefined,
         };
         this.states.set(el, s);
       }
@@ -208,7 +227,7 @@ class Controller {
       if (s.lintedSignature === signature && s.extracted) {
         // Same text. If the page re-rendered the nodes, rebuild the ranges.
         if (!mapIsLive(s.extracted, (n) => (n as unknown as Node).isConnected && el.contains(n as unknown as Node))) {
-          this.lintReply(s, turns, now);
+          this.lintReply(s);
           highlightsDirty = true;
         }
         this.attachPill(s);
@@ -219,7 +238,7 @@ class Controller {
         rescanIn = rescanIn || 16;
         continue;
       }
-      this.lintReply(s, turns, now);
+      this.lintReply(s);
       highlightsDirty = true;
     }
 
@@ -244,31 +263,29 @@ class Controller {
     if (before !== this.status) for (const s of this.states.values()) this.renderPill(s);
   }
 
-  private lintReply(s: ReplyState, turns: HTMLElement[], now: number): void {
-    const extracted = extract(s.el as unknown as DomNode, this.adapter.extractOptions);
-    const key = fnv1a64(extracted.text);
+  private lintText(text: string): LintResult {
+    const key = fnv1a64(text);
     let result = this.cache.get(key);
     if (!result) {
-      result = lint(extracted.text, { maskBlockquotes: false });
+      result = lint(text, { maskBlockquotes: false });
       this.cache.set(key, result);
       if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value as string);
+    }
+    return result;
+  }
+
+  private lintReply(s: ReplyState): void {
+    const extracted = extract(s.el as unknown as DomNode, this.adapter.extractOptions);
+    const result = this.lintText(extracted.text);
+    if (s.rewrite && s.extracted && s.extracted.text !== extracted.text) {
+      // The reply itself changed (regenerated or edited): the rewrite is stale.
+      this.dropRewrite(s);
     }
     s.extracted = extracted;
     s.result = result;
     s.lintedSignature = s.signature;
     s.theme = themeOf(s.el);
     s.items = this.itemsFor(extracted, result.findings);
-
-    const decision = this.pairing.onReplyFinished(s.index, textOfTurnBefore(s.el, turns), now);
-    if (decision.kind === 'after') {
-      if (s.before !== decision.before) {
-        s.thumb = null;
-        s.recordId = undefined;
-      }
-      s.before = decision.before;
-    } else {
-      s.before = null;
-    }
     this.renderPill(s);
   }
 
@@ -281,11 +298,17 @@ class Controller {
       if (seg.findings.length === 0 || seg.text.trim() === '') continue;
       const b = spanToBoundaries(extracted, start, offset);
       if (!b) continue;
+      const positions = seg.findings.map((f) => {
+        const spans = spansOf(f);
+        if (spans.length < 2) return undefined;
+        const k = spans.findIndex((sp) => sp.start <= start && start < sp.end);
+        return k >= 0 ? `${k + 1} of ${spans.length}` : undefined;
+      });
       try {
         const range = document.createRange();
         range.setStart(b.start.node as unknown as Node, b.start.offset);
         range.setEnd(b.end.node as unknown as Node, b.end.offset);
-        items.push({ range, findings: seg.findings, severity: seg.findings.some((f) => f.severity === 'error') ? 'error' : 'warn' });
+        items.push({ range, findings: seg.findings, positions, severity: seg.findings.some((f) => f.severity === 'error') ? 'error' : 'warn' });
       } catch {
         // A node went away between extracting and now; the next pass rebuilds it.
       }
@@ -310,12 +333,17 @@ class Controller {
     if (!highlightSupport()) return;
     for (const name of HIGHLIGHTS) this.highlight(name)?.clear();
     for (const s of this.states.values()) {
-      for (const item of s.items) {
+      for (const item of this.visibleItems(s)) {
         const name = `deslop-${item.severity}${s.theme === 'dark' ? '-dark' : ''}`;
         this.highlight(name)?.add(item.range);
       }
     }
     if (this.hovered) this.highlight('deslop-active')?.add(this.hovered.range);
+  }
+
+  /** The underlined passages on screen: the rewrite's while it shows, else the reply's. */
+  private visibleItems(s: ReplyState): Item[] {
+    return s.rewrite?.showing === 'rewrite' ? s.rewrite.items : s.items;
   }
 
   private clearHighlights(): void {
@@ -349,10 +377,11 @@ class Controller {
     const p = this.pointer;
     if (!p) return;
     for (const s of this.states.values()) {
-      if (s.items.length === 0) continue;
-      const box = s.el.getBoundingClientRect();
+      const items = this.visibleItems(s);
+      if (items.length === 0) continue;
+      const box = (s.rewrite?.showing === 'rewrite' ? s.rewrite.copy : s.el).getBoundingClientRect();
       if (p.x < box.left || p.x > box.right || p.y < box.top - 4 || p.y > box.bottom + 4) continue;
-      for (const item of s.items) {
+      for (const item of items) {
         for (const rect of item.range.getClientRects()) {
           if (p.x >= rect.left && p.x <= rect.right && p.y >= rect.top - 2 && p.y <= rect.bottom + 4) {
             this.showTip(item, rect, s.theme);
@@ -367,11 +396,24 @@ class Controller {
   private showTip(item: Item, rect: DOMRect, theme: Theme): void {
     const seen = new Set<string>();
     const tips: TipItem[] = [];
-    for (const f of item.findings) {
-      if (seen.has(f.label)) continue;
-      seen.add(f.label);
-      tips.push({ label: f.label, explanation: f.explanation, severity: f.severity });
-    }
+    item.findings.forEach((f, i) => {
+      if (seen.has(f.ruleId)) return;
+      seen.add(f.ruleId);
+      // The general "why" once per rule; after that, only what is specific to this passage.
+      const first = !this.explained.has(f.ruleId) || this.explainedOn.get(f.ruleId) === item;
+      if (first) {
+        this.explained.add(f.ruleId);
+        this.explainedOn.set(f.ruleId, item);
+      }
+      const position = item.positions[i];
+      tips.push({
+        label: f.label,
+        detail: f.message,
+        severity: f.severity,
+        ...(position ? { position } : {}),
+        ...(first ? { explanation: f.explanation } : {}),
+      });
+    });
     this.tooltip.show(tips, rect, theme);
     if (this.hovered !== item) {
       this.hovered = item;
@@ -387,8 +429,8 @@ class Controller {
     const result = s.result;
     if (!result) return;
     const score = result.score;
-    const isAfter = s.before !== null;
-    if (!isAfter && score.lowConfidence) {
+    const rewrite = s.rewrite;
+    if (!rewrite && score.lowConfidence) {
       s.pill?.host.remove();
       return;
     }
@@ -398,95 +440,139 @@ class Controller {
         deslop: () => void this.onDeslop(state),
         thumb: (value) => void this.onThumb(state, value),
         copyImage: () => void this.onCopyImage(state),
+        toggle: () => this.onToggle(state),
+        copyText: () => void this.onCopyText(state),
       });
     }
     s.pill.setTheme(s.theme);
-    const noComposer = this.status === 'no-composer';
-    const canDeslop = result.findings.length > 0 && score.band !== 'clean';
-    s.pill.render({
-      kind: isAfter ? 'after' : score.band === 'clean' ? 'quiet' : 'score',
-      score: score.value,
-      band: score.band,
-      ...(isAfter ? { beforeScore: s.before!.score } : {}),
-      canDeslop,
-      thumb: s.thumb,
-      ...(noComposer && canDeslop ? { note: COPY_NOTE } : {}),
-    });
+    s.pill.setBusy(s.busy);
+    if (rewrite) {
+      s.pill.render({
+        kind: 'after',
+        score: rewrite.after.score,
+        band: rewrite.after.band,
+        beforeScore: rewrite.before.score,
+        canDeslop: false,
+        thumb: s.thumb,
+        showing: rewrite.showing,
+      });
+    } else {
+      s.pill.render({
+        kind: score.band === 'clean' ? 'quiet' : 'score',
+        score: score.value,
+        band: score.band,
+        canDeslop: result.findings.length > 0 && score.band !== 'clean',
+        thumb: null,
+      });
+    }
     this.attachPill(s);
   }
 
   private attachPill(s: ReplyState): void {
     const pill = s.pill;
     if (!pill || !s.result) return;
-    if (!s.before && s.result.score.lowConfidence) return;
-    const anchor = this.adapter.pillAnchor(s.el);
+    if (!s.rewrite && s.result.score.lowConfidence) return;
+    const anchor = s.rewrite?.host ?? this.adapter.pillAnchor(s.el);
+    if (s.rewrite && s.rewrite.host.previousElementSibling !== s.el) s.el.after(s.rewrite.host);
     if (anchor.nextElementSibling !== pill.host) anchor.after(pill.host);
   }
 
   private async onDeslop(s: ReplyState): Promise<void> {
     const pill = s.pill;
-    const result = s.result;
-    const side = sideOf(s);
-    if (!pill || !result || !side) return;
-    const prompt = buildFollowUpPrompt(result.findings);
-    if (!prompt) return;
-    const now = Date.now();
-
-    const composerMissing = this.adapter.composer(document) === null;
-    if (composerMissing || s.copyMode) {
-      await this.copyInstead(s, prompt);
-      return;
-    }
-    if (this.pairing.isBusy(now)) {
-      pill.message('Waiting for the rewrite to finish.');
-      return;
-    }
-    if (!(await readSendConfirmed())) {
+    const before = sideOf(s);
+    if (!pill || !before || s.busy || s.rewrite) return;
+    if (!(await readRewriteConfirmed())) {
       const ok = await pill.confirm(CONFIRM_QUESTION);
       if (!ok) return;
-      await writeSendConfirmed();
+      await writeRewriteConfirmed();
     }
-    const replyCount = this.adapter.replies(document).length;
-    if (this.pairing.requestSend({ beforeIndex: s.index, before: side, replyCount, prompt }, Date.now()) === 'busy') {
-      pill.message('Waiting for the rewrite to finish.');
+    s.busy = true;
+    pill.message('');
+    this.renderPill(s);
+    let reply: RewriteReply;
+    try {
+      const request: RewriteRequest = { type: REWRITE_MESSAGE, text: before.text };
+      reply = (await chrome.runtime.sendMessage(request)) as RewriteReply;
+    } catch {
+      reply = { ok: false, message: 'Deslop was updated or restarted. Reload the page and try again.' };
+    }
+    s.busy = false;
+    // The reply may have changed or gone while we waited.
+    if (!s.el.isConnected || !s.extracted || s.extracted.text !== before.text) {
+      this.renderPill(s);
       return;
     }
-    pill.setBusy(true);
-    pill.message('');
-    const outcome = await sendThroughComposer(this.adapter, document, prompt);
-    pill.setBusy(false);
-    if (outcome === 'sent') {
-      pill.message('Asked for a rewrite. It gets its own score when it is done.');
-    } else if (outcome === 'filled') {
-      pill.message('The request is in the chat box. Press Enter to send it.');
-    } else {
-      this.pairing.cancel();
-      s.copyMode = true;
-      await this.copyInstead(s, prompt);
+    if (!reply?.ok) {
+      this.renderPill(s);
+      pill.message(reply?.message ?? "Couldn't get a rewrite.");
+      return;
     }
+    if (reply.result.replacements.length === 0) {
+      this.renderPill(s);
+      pill.message('No rewrite passed the checks, so the reply is unchanged.');
+      return;
+    }
+    this.showRewrite(s, before, reply.result.replacements);
   }
 
-  /** The fallback: copy the request and say what to do with it. */
-  private async copyInstead(s: ReplyState, prompt: string): Promise<void> {
-    const side = sideOf(s);
-    const pill = s.pill;
-    if (!side || !pill) return;
-    const ok = await copyText(prompt);
-    if (ok) {
-      // If they paste and send it, the reply still gets paired.
-      this.pairing.cancel();
-      this.pairing.requestSend(
-        { beforeIndex: s.index, before: side, replyCount: this.adapter.replies(document).length, prompt },
-        Date.now(),
-      );
+  /** Build the rewritten copy of the reply and swap it in. */
+  private showRewrite(s: ReplyState, before: Side, replacements: { start: number; end: number; text: string }[]): void {
+    const copy = s.el.cloneNode(true) as HTMLElement;
+    const applied = applyToDom(copy, replacements, this.adapter.extractOptions);
+    if (applied === 0) {
+      s.pill?.message("Couldn't fit the rewrite into this reply.");
+      return;
     }
-    pill.message(ok ? 'Copied. Paste it into the chat box and send it.' : "Couldn't copy. Your browser blocked the clipboard.");
+    const host = document.createElement('deslop-rewrite');
+    // `contents`, so the copy lays out as if it were the reply itself.
+    host.style.display = 'contents';
+    host.append(copy);
+    const extracted = extract(copy as unknown as DomNode, this.adapter.extractOptions);
+    const result = this.lintText(extracted.text);
+    const after: Side = { text: extracted.text, score: result.score.value, band: result.score.band, findings: result.findings };
+    s.rewrite = { host, copy, before, after, extracted, items: [], showing: 'rewrite' };
+    s.thumb = null;
+    s.recordId = undefined;
+    s.el.after(host);
+    s.el.style.display = 'none';
+    s.rewrite.items = this.itemsFor(extracted, result.findings);
+    this.renderPill(s);
+    this.paintHighlights();
+    const kept = replacements.length - applied;
+    s.pill?.message(kept > 0 ? `Rewritten here only; ${kept} ${kept === 1 ? 'edit' : 'edits'} could not be placed.` : 'Rewritten here only. The chat is unchanged.');
+  }
+
+  private dropRewrite(s: ReplyState): void {
+    if (!s.rewrite) return;
+    s.rewrite.host.remove();
+    s.rewrite = null;
+    s.el.style.display = '';
+    s.thumb = null;
+    s.recordId = undefined;
+  }
+
+  private onToggle(s: ReplyState): void {
+    const r = s.rewrite;
+    if (!r) return;
+    r.showing = r.showing === 'rewrite' ? 'original' : 'rewrite';
+    s.el.style.display = r.showing === 'rewrite' ? 'none' : '';
+    r.copy.style.display = r.showing === 'rewrite' ? '' : 'none';
+    this.hideTip();
+    this.renderPill(s);
+    this.paintHighlights();
+  }
+
+  private async onCopyText(s: ReplyState): Promise<void> {
+    const r = s.rewrite;
+    if (!r || !s.pill) return;
+    const ok = await copyText(r.copy.innerText || r.copy.textContent || '');
+    s.pill.message(ok ? 'Rewrite copied.' : "Couldn't copy. Your browser blocked the clipboard.");
   }
 
   private async onThumb(s: ReplyState, thumb: 'up' | 'down'): Promise<void> {
-    const after = sideOf(s);
-    if (!s.before || !after || !s.pill) return;
-    const record = thumbRecord({ before: s.before, after, thumb });
+    const r = s.rewrite;
+    if (!r || !s.pill) return;
+    const record = thumbRecord({ before: r.before, after: r.after, thumb });
     try {
       await appendFeedback(record, s.recordId);
       s.recordId = record.id;
@@ -499,10 +585,10 @@ class Controller {
   }
 
   private async onCopyImage(s: ReplyState): Promise<void> {
-    const after = sideOf(s);
-    if (!s.before || !after || !s.pill) return;
+    const r = s.rewrite;
+    if (!r || !s.pill) return;
     try {
-      const canvas = renderCard({ before: s.before, after, watermark: CARD_WATERMARK });
+      const canvas = renderCard({ before: r.before, after: r.after, watermark: CARD_WATERMARK });
       const how = await copyCanvas(canvas);
       s.pill.message(how === 'copied' ? 'Image copied.' : 'Image saved to your downloads.');
     } catch {

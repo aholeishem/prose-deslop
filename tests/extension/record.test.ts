@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FEEDBACK_SCHEMA } from '../../src/core/feedback.js';
 import { lint } from '../../src/core/linter.js';
 import { EXTENSION_VERSION, extensionRulesetHash, thumbRecord, toJsonl, withRecord } from '../../extension/src/record.js';
-import type { Side } from '../../extension/src/pairing.js';
+import type { Side } from '../../extension/src/record.js';
 
 const root = resolve(import.meta.dirname, '../..');
 

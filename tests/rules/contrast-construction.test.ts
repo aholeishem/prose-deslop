@@ -122,7 +122,11 @@ describe('contrast-construction', () => {
       'It not only saves money but also saves time.',
       'It is more than just a plan.',
     ]);
-    expect(reports[0]?.message).toBe('Contrast framing again: 3 in 24 words, where 1 would do.');
+    expect(reports[0]?.message).toBe(
+      '"Not just X but Y" turns a plain list into a reveal. Name both things plainly. (1 of 3 contrast framings in 24 words; 1 would do.)',
+    );
+    // Each form gets its own advice, so the notes differ.
+    expect(new Set(reports.map((r) => r.message)).size).toBe(3);
   });
 
   it('scales the allowance with length', () => {

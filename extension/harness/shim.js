@@ -71,6 +71,41 @@
   const site = new URLSearchParams(location.search).get('site');
   const chromeShim = (window.chrome = window.chrome || {});
   chromeShim.storage = { local, onChanged: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) } };
+  // The background worker's rewrite API, faked: a few fixed edits, given back
+  // as replacements against the text the way the real API answers.
+  const FAKE_EDITS = [
+    [/It's not just a trend — it's a revolution\./g, 'It is catching on fast.'],
+    [/ — it's about how you work/g, ': how you work matters more'],
+    [/Ultimately, the best/g, 'The best'],
+    [/ — truly anywhere/g, ''],
+  ];
+  chromeShim.runtime = {
+    id: 'harness',
+    async sendMessage(message) {
+      await new Promise((r) => setTimeout(r, 400));
+      if (new URLSearchParams(location.search).get('api') === 'down') {
+        return { ok: false, message: "Couldn't reach the rewrite service." };
+      }
+      const text = message.text;
+      const replacements = [];
+      for (const [re, to] of FAKE_EDITS) {
+        for (const m of text.matchAll(re)) replacements.push({ start: m.index, end: m.index + m[0].length, text: to });
+      }
+      replacements.sort((a, b) => a.start - b.start);
+      let out = '';
+      let pos = 0;
+      for (const r of replacements) {
+        out += text.slice(pos, r.start) + r.text;
+        pos = r.end;
+      }
+      out += text.slice(pos);
+      return {
+        ok: true,
+        result: { text: out, replacements, before: { score: 0, band: 'clean' }, after: { score: 0, band: 'clean' }, rewritten: replacements.length, kept: 0 },
+      };
+    },
+  };
+
   // For the popup page: pretend the active tab is the chosen chat site.
   chromeShim.tabs = {
     async query() {

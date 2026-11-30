@@ -91,7 +91,9 @@ const TOOLTIP_CSS = `${TOKENS}
 .label { font-weight: 650; display: flex; align-items: center; gap: 6px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); flex: none; }
 .dot.error { background: var(--error); }
-.why { color: var(--muted); margin-top: 2px; }
+.pos { color: var(--muted); font-weight: 400; margin-left: auto; font-variant-numeric: tabular-nums; }
+.detail { margin-top: 2px; }
+.why { color: var(--muted); margin-top: 4px; font-size: 12px; }
 `;
 
 const NOTICE_CSS = `${TOKENS}
@@ -149,14 +151,20 @@ export interface PillView {
   /** Show the Deslop button. */
   canDeslop: boolean;
   thumb?: 'up' | 'down' | null;
-  /** A line under the pill, e.g. the layout fallback note. */
+  /** A line under the pill. */
   note?: string;
+  /** For "after": which version is on screen. */
+  showing?: 'rewrite' | 'original';
 }
 
 export interface PillHandlers {
   deslop(): void;
   thumb(value: 'up' | 'down'): void;
   copyImage(): void;
+  /** Switch between the rewrite and the original. */
+  toggle(): void;
+  /** Copy the rewrite's text. */
+  copyText(): void;
 }
 
 export class Pill {
@@ -272,16 +280,23 @@ export class Pill {
       down.title = 'The rewrite is not better';
       down.setAttribute('aria-pressed', String(view.thumb === 'down'));
       down.addEventListener('click', () => this.handlers.thumb('down'));
+      const toggle = el('button', undefined, view.showing === 'original' ? 'Show rewrite' : 'Show original');
+      toggle.type = 'button';
+      toggle.addEventListener('click', () => this.handlers.toggle());
+      const copy = el('button', undefined, 'Copy');
+      copy.type = 'button';
+      copy.title = 'Copy the rewrite';
+      copy.addEventListener('click', () => this.handlers.copyText());
       const image = el('button', undefined, 'Copy as image');
       image.type = 'button';
       image.addEventListener('click', () => this.handlers.copyImage());
-      buttons.append(up, down, image);
+      buttons.append(toggle, copy, up, down, image);
     }
     if (view.canDeslop && view.kind !== 'quiet') {
-      const go = el('button', 'primary', this.busy ? 'Asking…' : 'Deslop');
+      const go = el('button', 'primary', this.busy ? 'Rewriting…' : 'Deslop');
       go.type = 'button';
       go.disabled = this.busy;
-      go.title = 'Ask the chatbot for a rewrite without these habits';
+      go.title = 'Rewrite this reply without these habits, right here';
       go.addEventListener('click', () => this.handlers.deslop());
       buttons.append(go);
     }
@@ -302,7 +317,12 @@ export class Pill {
 
 export interface TipItem {
   label: string;
-  explanation: string;
+  /** "2 of 5" when the finding covers several passages and this is one of them. */
+  position?: string;
+  /** What is wrong with this passage and what to do: the finding's own message. */
+  detail: string;
+  /** Why the habit reads as machine-made. Shown the first time a rule comes up, then left out. */
+  explanation?: string;
   severity: 'error' | 'warn';
 }
 
@@ -325,7 +345,7 @@ export class Tooltip {
   show(items: TipItem[], anchor: DOMRect, theme: Theme): void {
     if (!this.host.isConnected) document.documentElement.appendChild(this.host);
     this.host.setAttribute('data-theme', theme);
-    const key = items.map((i) => i.label).join('|');
+    const key = items.map((i) => `${i.label}|${i.position ?? ''}|${i.detail}|${i.explanation ? 1 : 0}`).join('\n');
     if (key !== this.key) {
       this.key = key;
       this.box.replaceChildren(
@@ -333,7 +353,9 @@ export class Tooltip {
           const row = el('div', 'item');
           const label = el('div', 'label');
           label.append(el('span', `dot ${item.severity}`), capitalize(item.label));
-          row.append(label, el('div', 'why', item.explanation));
+          if (item.position) label.append(el('span', 'pos', item.position));
+          row.append(label, el('div', 'detail', item.detail));
+          if (item.explanation) row.append(el('div', 'why', item.explanation));
           return row;
         }),
       );

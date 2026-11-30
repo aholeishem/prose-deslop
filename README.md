@@ -75,7 +75,7 @@ You do not need a terminal for any of this.
 
 ### Chrome extension (coming soon)
 
-The extension works on ChatGPT, Gemini and Claude. When a reply finishes, Deslop draws a wavy underline under each tell; hover one to see why it was flagged. Under the reply sits a small pill with the score and one **Deslop** button. Click it and Deslop asks the same chatbot, in the same chat, for a cleaner rewrite that keeps every fact, number, name and link. The new reply gets a score too, so you can compare the two, and a thumbs up or down tells Deslop whether the rewrite was better. The first click tells you that it will send a follow-up message in the chat.
+The extension works on ChatGPT, Gemini and Claude. When a reply finishes, Deslop draws a wavy underline under each tell; hover one to see why it was flagged. Under the reply sits a small pill with the score and one **Deslop** button. Click it and the reply is rewritten in place, keeping every fact, number, name and link and the reply's own formatting. Nothing is posted in the chat: the rewrite comes from the Deslop rewrite API, shows where the reply was, and **Show original** switches back. The rewrite gets a score too, so you can compare the two, and a thumbs up or down tells Deslop whether the rewrite was better. The first click tells you that the reply's text goes to the Deslop rewrite service.
 
 There is no API key and no settings page. The toolbar icon opens a paste box for text that is not in a chatbot, a switch to turn Deslop off on the current site, and buttons to export or clear your ratings. You can also copy a before-and-after card as an image to share.
 
