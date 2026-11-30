@@ -10,7 +10,8 @@
   },
   "bin": {
     "prose-deslop": "dist/cli/main.js",
-    "deslop": "dist/cli/main.js"
+    "deslop": "dist/cli/main.js",
+    "prose-deslop-mcp": "dist/mcp/server.js"
   },
   "exports": {
     ".": {
