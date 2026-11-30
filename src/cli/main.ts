@@ -11,6 +11,7 @@ import { ENV, selectProvider } from '../fix/providers/index.js';
 import type { FetchLike } from '../fix/providers/index.js';
 import { formatJson } from '../formatters/json.js';
 import { formatPretty } from '../formatters/pretty.js';
+import { formatSarif } from '../formatters/sarif.js';
 import { ConfigResolver, configForFile, isIgnored } from '../node/config.js';
 import type { LoadedConfig } from '../node/config.js';
 import { expandInputs, readStdin, readVersion } from '../node/files.js';
@@ -62,7 +63,9 @@ Commands:
 
 Options:
   --json                 print a JSON report
-  --format pretty|json   output format (default: pretty)
+  --sarif                print a SARIF 2.1.0 report (for code scanning)
+  --format pretty|json|sarif
+                         output format (default: pretty)
   --max-score <n>        exit 1 when any file scores above n
   --max-warnings <n>     exit 1 when there are more than n warnings
   --lang <code>          language of the text (default: en)
@@ -103,6 +106,7 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
       allowPositionals: true,
       options: {
         json: { type: 'boolean' },
+        sarif: { type: 'boolean' },
         format: { type: 'string' },
         'max-warnings': { type: 'string' },
         'max-score': { type: 'string' },
@@ -124,10 +128,12 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
     if (values.help) return { code: 0, stdout: USAGE, stderr: '' };
     if (values.version) return { code: 0, stdout: `${readVersion()}\n`, stderr: '' };
 
-    const format = values.json ? 'json' : (values.format ?? 'pretty');
-    if (format !== 'pretty' && format !== 'json') {
-      throw new Error(`Unknown format "${format}"; use "pretty" or "json".`);
+    if (values.json && values.sarif) throw new Error('Use either --json or --sarif, not both.');
+    const format = values.json ? 'json' : values.sarif ? 'sarif' : (values.format ?? 'pretty');
+    if (format !== 'pretty' && format !== 'json' && format !== 'sarif') {
+      throw new Error(`Unknown format "${format}"; use "pretty", "json" or "sarif".`);
     }
+    const machine = format === 'json' || format === 'sarif';
     const maxWarnings =
       values['max-warnings'] === undefined ? undefined : wholeNumber('--max-warnings', values['max-warnings']);
     const cliMaxScore =
@@ -145,8 +151,8 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
       if (command === 'fix') fixFlag = true;
     }
     const dryRun = values['dry-run'] ?? false;
-    if ((fixFlag || dryRun) && (format === 'json' || scoreOnly)) {
-      throw new Error(`${fixFlag ? '--fix' : '--dry-run'} cannot be combined with ${scoreOnly ? 'score' : '--json'}.`);
+    if ((fixFlag || dryRun) && (machine || scoreOnly)) {
+      throw new Error(`${fixFlag ? '--fix' : '--dry-run'} cannot be combined with ${scoreOnly ? 'score' : `--${format}`}.`);
     }
 
     const resolver = new ConfigResolver({ explicit: values.config, disabled: values['no-config'], cwd });
@@ -238,6 +244,15 @@ export async function run(argv: string[], io: RunIO = {}): Promise<RunResult> {
     if (format === 'json') {
       // Machine output never prompts and never calls a model.
       return { code: exitCode(results), stdout: formatJson(results, { name: NAME, version: readVersion() }), stderr };
+    }
+    if (format === 'sarif') {
+      // Same as JSON: never prompts, never calls a model.
+      const stdout = formatSarif(results, {
+        tool: { name: NAME, version: readVersion() },
+        rules: [...new Set(targets.flatMap((t) => t.plugins))],
+        sources: targets.map((t) => t.text),
+      });
+      return { code: exitCode(results), stdout, stderr };
     }
     const force = env.FORCE_COLOR !== undefined && env.FORCE_COLOR !== '0';
     const color = !values['no-color'] && (force || (!env.NO_COLOR && Boolean(io.stdoutIsTTY)));

@@ -1,0 +1,97 @@
+# prose-deslop: slop check for pull requests.
+#
+# On a pull request, finds the changed .md, .mdx, .markdown and .txt files
+# (added, modified or renamed; not deleted), runs prose-deslop on them and
+# keeps one comment on the pull request up to date with each file's slop
+# score and the top findings. When no prose file changed, it deletes its
+# earlier comment. It talks only to the GitHub API, with the token you give it.
+#
+# Permissions the calling workflow needs:
+#   permissions:
+#     contents: read          # read the changed files list and the checkout
+#     pull-requests: write    # create, update and delete the sticky comment
+#     security-events: write  # only with `sarif: true` (code scanning upload)
+#
+# Run actions/checkout first: the linter reads the files from the workspace.
+# The linter itself is fetched with `npx --yes prose-deslop@<version>`, so the
+# runner needs Node 20 or later (GitHub-hosted runners have it) and npm access.
+# Pull requests from forks get a read-only token: the check still runs and
+# can still fail, but the comment is skipped with a warning.
+
+name: prose-deslop
+description: Score the prose a pull request changes for AI slop and post one sticky comment with the findings.
+author: prose-deslop
+branding:
+  icon: edit-3
+  color: purple
+
+inputs:
+  max-score:
+    description: Fail the check when any changed file scores above this (0 to 100). Empty never fails on score.
+    required: false
+    default: ''
+  fail-on:
+    description: Fail the check on findings at this level or above. One of error, warning, never.
+    required: false
+    default: never
+  sarif:
+    description: Also upload a SARIF report to GitHub code scanning (needs security-events write).
+    required: false
+    default: 'false'
+  files:
+    description: >-
+      Globs, one per line or comma separated, that replace the default prose
+      extensions. On a pull request they filter the changed files; on other
+      events every matching file in the workspace is checked.
+    required: false
+    default: ''
+  version:
+    description: Version of the prose-deslop npm package to run.
+    required: false
+    default: '0.0.1'
+  comment:
+    description: Post and update the sticky pull request comment.
+    required: false
+    default: 'true'
+  github-token:
+    description: Token for the GitHub API.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  files-checked:
+    description: How many files were checked.
+    value: ${{ steps.deslop.outputs.files-checked }}
+  highest-score:
+    description: The highest slop score among the checked files.
+    value: ${{ steps.deslop.outputs.highest-score }}
+  sarif-file:
+    description: Path of the SARIF report, when `sarif` is true.
+    value: ${{ steps.deslop.outputs.sarif-file }}
+  failed:
+    description: Whether the score or findings gate failed.
+    value: ${{ steps.deslop.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check changed prose
+      id: deslop
+      shell: bash
+      # Inputs go through the environment, never into the script text.
+      env:
+        DESLOP_MAX_SCORE: ${{ inputs.max-score }}
+        DESLOP_FAIL_ON: ${{ inputs.fail-on }}
+        DESLOP_SARIF: ${{ inputs.sarif }}
+        DESLOP_FILES: ${{ inputs.files }}
+        DESLOP_VERSION: ${{ inputs.version }}
+        DESLOP_COMMENT: ${{ inputs.comment }}
+        DESLOP_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$GITHUB_ACTION_PATH/scripts/pr-comment.mjs"
+
+    - name: Upload SARIF
+      if: ${{ always() && inputs.sarif == 'true' && steps.deslop.outputs.sarif-file != '' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.deslop.outputs.sarif-file }}
+        category: prose-deslop
