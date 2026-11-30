@@ -1,0 +1,48 @@
+{
+  "name": "prose-deslop",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Catch AI slop in prose: underline it, score it, rewrite it.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "bin": {
+    "prose-deslop": "dist/cli/main.js",
+    "deslop": "dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "ai-slop",
+    "slop",
+    "prose",
+    "writing",
+    "lint",
+    "linter",
+    "llm",
+    "markdown"
+  ],
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
