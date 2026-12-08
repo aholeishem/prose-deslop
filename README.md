@@ -2,8 +2,6 @@
 
 Sound like yourself. Deslop underlines the habits that make writing read like a chatbot wrote it, gives the text a slop score from 0 to 100, and helps you rewrite it.
 
-> **Status: pre-release.** Nothing is published yet. The npm package `prose-deslop` is not on npm, the Chrome extension is not in the Chrome Web Store, and the web page is not online. The commands below show how it will work once it is published; until then, build it from source (see [Contributing](CONTRIBUTING.md)).
-
 Deslop is a style checker. It is not an AI detector: a score cannot prove who wrote something, people write these patterns too, and it will not help anyone get past a detector.
 
 ## Before and after
@@ -73,15 +71,15 @@ No slop found in 1 file.
 
 You do not need a terminal for any of this.
 
-### Chrome extension (coming soon)
+### Chrome extension
 
-The extension works on ChatGPT, Gemini and Claude. When a reply finishes, Deslop draws a wavy underline under each tell; hover one to see why it was flagged. Under the reply sits a small pill with the score and one **Deslop** button. Click it and the reply is rewritten in place, keeping every fact, number, name and link and the reply's own formatting. Nothing is posted in the chat: the rewrite comes from the Deslop rewrite API, shows where the reply was, and **Show original** switches back. The rewrite gets a score too, so you can compare the two, and a thumbs up or down tells Deslop whether the rewrite was better. The first click tells you that the reply's text goes to the Deslop rewrite service.
+The extension works on ChatGPT, Gemini and Claude. When a reply finishes, Deslop draws a wavy underline under each tell; hover one to see why it was flagged. Under the reply sits a small pill with the score and one **Deslop** button. Click it and the reply is rewritten in place, keeping every fact, number, name and link and the reply's own formatting. Nothing is posted in the chat: the rewrite comes from your own AI provider, shows where the reply was, and **Show original** switches back. The rewrite gets a score too, so you can compare the two, and a thumbs up or down tells Deslop whether the rewrite was better. The first click tells you that the reply's text goes to your provider.
 
-Beside Deslop sits **Ask me**, an experiment. Vague writing is often missing facts that no rewrite can invent, so Ask me sends the reply's text to the same rewrite API, which comes back with up to three short questions about the vague parts ("which customer?", "what number?"). Answer the ones you can and click **Rewrite with my answers**: the reply's text goes to the API again with your answers, and the rewrite uses them. It still keeps every fact from the reply, and a rewrite that adds a number, name or link found in neither the reply nor your answers is thrown away. The thumbs record which button made each rewrite, so the two can be compared.
+Beside Deslop sits **Ask me**, an experiment. Vague writing is often missing facts that no rewrite can invent, so Ask me sends the reply's text to the same provider, which comes back with up to three short questions about the vague parts ("which customer?", "what number?"). Answer the ones you can and click **Rewrite with my answers**: the reply's text goes to the provider again with your answers, and the rewrite uses them. It still keeps every fact from the reply, and a rewrite that adds a number, name or link found in neither the reply nor your answers is thrown away. The thumbs record which button made each rewrite, so the two can be compared.
 
-There is no API key and no settings page. The toolbar icon opens a paste box for text that is not in a chatbot, a switch to turn Deslop off on the current site, and buttons to export or clear your ratings. You can also copy a before-and-after card as an image to share.
+Checking and underlining need no setup. The Deslop and Ask me buttons use your own account: open **Rewrite settings** from the toolbar icon, pick Anthropic, OpenAI or Google, and paste your API key. The key stays in your browser and goes only to that provider, and you pay the provider for each rewrite. The toolbar icon opens a paste box for text that is not in a chatbot, a switch to turn Deslop off on the current site, and buttons to export or clear your ratings. You can also copy a before-and-after card as an image to share.
 
-### Paste-and-score web page (coming soon)
+### Paste-and-score web page
 
 Paste a draft, see the same underlines and score, then copy a ready-made prompt to ask any chatbot for a rewrite. The check runs in your browser; the page is built so it cannot send your text anywhere. The page lives in [`site/`](site/).
 

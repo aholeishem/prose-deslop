@@ -33,7 +33,7 @@ Deslop is a style checker. It is not an AI detector and it does not try to get t
 
 Private by design:
 
-Checking runs in your browser. Deslop has no account, no API key and no setup. The only time text leaves your browser is when you click Deslop: the text of that one reply goes to the Deslop rewrite service, and the rewrite comes back to your screen.
+Checking runs in your browser. Deslop has no account and no server. Checking needs no setup. The Deslop button uses your own API key from Anthropic, OpenAI or Google. The only time text leaves your browser is when you click Deslop: the text of that one reply goes to the provider you chose, and the rewrite comes back to your screen.
 
 Works with ChatGPT (chatgpt.com), Gemini (gemini.google.com) and Claude (claude.ai). Free and open source.
 
@@ -63,18 +63,18 @@ Deslop checks the writing style of chatbot replies on ChatGPT, Gemini and Claude
 
 ### Permission justifications
 
-- `storage`: keeps three small things on your computer: which of the three sites you switched Deslop off on, whether you have seen the one-time note about the Deslop button, and the thumbs up or down you gave rewrites. The ratings leave the browser only when you export them as a file, and Clear feedback in the toolbar popup deletes them. Nothing is synced or sent.
+- `storage`: keeps four small things on your computer: which of the three sites you switched Deslop off on, whether you have seen the one-time note about the Deslop button, your provider choice and API key, and the thumbs up or down you gave rewrites. The ratings leave the browser only when you export them as a file, and Clear feedback in the toolbar popup deletes them. Nothing is synced or sent.
 - Host permission `https://chatgpt.com/*`: reads ChatGPT replies on the page to underline and score them, and shows the rewrite in place when you click Deslop.
 - Host permission `https://gemini.google.com/*`: the same, for Gemini.
 - Host permission `https://claude.ai/*`: the same, for Claude.
-- Host permission for the Deslop rewrite API: sends the text of the one reply you clicked Deslop on and receives the rewrite. Nothing else is sent there.
+- Optional host permissions for `api.anthropic.com`, `api.openai.com` and `generativelanguage.googleapis.com`: asked for only when you save a key for that provider. They send the text of the one reply you clicked Deslop on, with your key, and receive the rewrite. Nothing else is sent there.
 
 ### Remote code
 
-No. All code ships in the package. The extension loads no remote scripts. Its one network request is the rewrite request to the Deslop rewrite API, which returns text, never code.
+No. All code ships in the package. The extension loads no remote scripts. Its only network request is the rewrite request to the provider you chose, which returns text, never code.
 
 ### Data usage
 
-Website content: when you click Deslop, the text of that one chatbot reply is sent to the Deslop rewrite API and on to its model provider to produce the rewrite. It is not stored or logged, and is used for nothing else. Deslop collects no personally identifiable information, health, financial, authentication, location, web history or user activity. Reply text is otherwise checked in the browser and never leaves it. The ratings you give are stored only in the browser's local storage; you can export them as a file or delete them with Clear feedback in the toolbar popup, and removing the extension deletes them too.
+Website content: when you click Deslop, the text of that one chatbot reply is sent to the model provider you chose, using your own API key, to produce the rewrite. Deslop has no server and keeps no copy. The provider's own terms apply to what it receives. Deslop collects no personally identifiable information, health, financial, authentication, location, web history or user activity. Reply text is otherwise checked in the browser and never leaves it. The ratings you give are stored only in the browser's local storage; you can export them as a file or delete them with Clear feedback in the toolbar popup, and removing the extension deletes them too.
 
 Certify: the developer does not sell or transfer user data to third parties, does not use or transfer it for purposes unrelated to the single purpose, and does not use or transfer it to determine creditworthiness or for lending.

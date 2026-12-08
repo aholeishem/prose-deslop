@@ -2,7 +2,7 @@
  * Feedback records for a thumbs click, in the shared schema
  * (`src/core/feedback.ts`), with source "extension", the method that made
  * the rewrite, and no model fields:
- * the model runs behind the Deslop rewrite API, which the extension never sees into.
+ * the model is the writer's own provider, which the extension never sees into.
  */
 
 import { resolveRules } from '../../src/core/config.js';

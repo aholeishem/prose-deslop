@@ -200,7 +200,7 @@ export interface PillAnswer {
 }
 
 export const ANSWERS_NOTE = 'Your answers are sent to your AI provider with the reply.';
-/** Longest answer the rewrite API accepts. */
+/** Longest answer the rewrite accepts. */
 const MAX_ANSWER_CHARS = 500;
 
 const shorten = (s: string, max = 140) => {

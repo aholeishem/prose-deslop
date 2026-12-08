@@ -6,7 +6,7 @@
  * score and the Deslop and Ask me buttons.
  *
  * Nothing here talks to the network. A Deslop click hands the reply's text to
- * the background worker, which asks the Deslop rewrite API; the rewrite is then
+ * the background worker, which asks the writer's own provider; the rewrite is then
  * shown in place of the reply, in a copy of its DOM. Ask me first asks the API
  * for a few questions about the vague passages, shows them in the pill, and
  * sends the answers back with the text for the rewrite. Nothing is posted in

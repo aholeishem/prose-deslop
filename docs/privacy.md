@@ -1,6 +1,6 @@
 # Privacy
 
-Deslop has no telemetry and no account. Checking text, scoring it and showing the underlines all happen on your machine. Text leaves your machine only when you ask for a rewrite: from the terminal it goes to the model provider you chose, and from the Chrome extension it goes to the Deslop rewrite API.
+Deslop has no telemetry and no account. Checking text, scoring it and showing the underlines all happen on your machine. Text leaves your machine only when you ask for a rewrite: from the terminal it goes to the model provider you chose, and from the Chrome extension it goes to the provider whose API key you saved in its settings. Deslop runs no server that receives your text.
 
 This page says exactly what leaves your machine, when, and where it goes, for each way of using Deslop. It describes the code in this repository; nothing here is published yet.
 
@@ -10,7 +10,7 @@ This page says exactly what leaves your machine, when, and where it goes, for ea
 | --- | --- | --- | --- |
 | Terminal, checking | Nothing | Never | Nowhere |
 | Terminal, rewriting | Flagged passages and their paragraphs, or the whole document with `--full` | After you answer yes or review, or pass `--fix` or `--dry-run` (a dry run sends the same text; it only skips writing) | The model provider you configured |
-| Chrome extension | The text of the one reply you clicked Deslop or Ask me on; with Ask me, then that text again with the answers you typed | When you click Deslop, or Ask me and then "Rewrite with my answers" | The Deslop rewrite API, which passes it to its model provider |
+| Chrome extension | The text of the one reply you clicked Deslop or Ask me on; with Ask me, then that text again with the answers you typed | When you click Deslop, or Ask me and then "Rewrite with my answers" | The provider whose key you saved: Anthropic, OpenAI or Google |
 | Web page | Nothing | Never | Nowhere |
 | MCP server | Nothing from Deslop itself | Never | Nowhere; your MCP host decides what its model sees |
 | GitHub Action | A comment with scores and flagged passages, and a SARIF report if you turn it on | On each pull request run | GitHub, with the workflow's token |
@@ -74,14 +74,14 @@ To delete it, delete the file, or the whole `.deslop` folder. Nothing else keeps
 
 ## Chrome extension
 
-The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`. Besides those sites and local storage it asks only for access to the Deslop rewrite API (`REWRITE_API_URL` in `src/browser/config.ts`).
+The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`. Besides those sites and local storage, it asks the browser for access to one provider's address (`api.anthropic.com`, `api.openai.com` or `generativelanguage.googleapis.com`), and only when you save a key for that provider.
 
 - Checking: the extension reads each reply on the page and checks it inside your browser. Checking makes no network requests.
-- The Deslop button: when you click it, the extension's background worker sends the text of that one reply to the Deslop rewrite API, which rewrites it with its model provider and sends the rewrite back. The rewrite is shown in place of the reply on your screen only; nothing is posted in the chat, and the chat's own copy is untouched. The first click asks you to confirm. Nothing is sent unless you click. The background worker is the only part of the extension that may connect anywhere, and its policy allows that one address only.
-- The Ask me button: when you click it, the background worker sends the text of that one reply to the same rewrite API, which asks its model provider for up to three short questions about the vague parts and sends them back. The questions appear in the pill. If you answer and click "Rewrite with my answers", the worker sends the reply's text again, with each question and the answer you typed, to the same API, which rewrites the reply using your answers. Questions you leave empty are not sent, and Cancel sends nothing more. The first click on either button asks you to confirm.
-- The rewrite API (`src/server`) keeps the text and your answers in memory for the length of the request and does not log them; its access log has the method, path, status and time.
+- The Deslop button: when you click it, the extension's background worker sends the text of that one reply to your provider, with your API key, and the provider sends the rewrite back. The rewrite is shown in place of the reply on your screen only; nothing is posted in the chat, and the chat's own copy is untouched. The first click asks you to confirm. Nothing is sent unless you click. The background worker is the only part of the extension that may connect anywhere, and its policy allows only the three provider addresses.
+- The Ask me button: when you click it, the background worker sends the text of that one reply to the same provider, which is asked for up to three short questions about the vague parts and sends them back. The questions appear in the pill. If you answer and click "Rewrite with my answers", the worker sends the reply's text again, with each question and the answer you typed, to the same provider, which rewrites the reply using your answers. Questions you leave empty are not sent, and Cancel sends nothing more. The first click on either button asks you to confirm.
+- Your API key: saved in the extension's local storage on this computer, not synced and not sent anywhere except to the provider you chose. The Remove key button on the settings page deletes it. What the provider does with the text is set by your account's terms with them.
 - Ratings: the thumbs up and down after a rewrite save the reply, the rewrite and which button made it (Deslop or Ask me) to the extension's local storage in your browser, in the same format as the terminal's feedback log. Your answers to the questions are not saved. The toolbar popup can export them as a file, and its Clear feedback button deletes them after you confirm. They are never uploaded. Removing the extension deletes them too.
-- Settings: the extension also stores which sites you switched it off on and whether you have confirmed the first-click note.
+- Settings: the extension also stores your provider and model choice, which sites you switched it off on and whether you have confirmed the first-click note.
 
 ## Web page
 

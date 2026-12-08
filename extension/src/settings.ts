@@ -4,7 +4,7 @@
  *
  * - `deslop.sites`: { [host]: false } for sites switched off (on is the default).
  * - `deslop.rewriteConfirmed`: true once the person agreed to the one-time note
- *   about sending a reply's text to the rewrite service.
+ *   about sending a reply's text to the writer's provider.
  * - `deslop.llm`: the writer's own provider, API key and model, for rewrites.
  *   It stays on this computer and goes only to that provider.
  * - `deslop.feedback`: FeedbackRecord[], appended on each thumbs click.
