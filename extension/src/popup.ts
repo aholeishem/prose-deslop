@@ -2,14 +2,14 @@
 /**
  * The toolbar popup: a small paste-and-score box for text that is not in a
  * chatbot, the on/off switch for the current site, the feedback export and
- * clear, and the waitlist link. Same engine and look as the web page.
+ * clear,. Same engine and look as the web page.
  */
 
 import { buildRewritePrompt } from '../../src/core/deslop-prompt.js';
 import { lint } from '../../src/core/linter.js';
 import type { LintResult } from '../../src/core/types.js';
 import { bandWords, copyCanvas, renderCard } from '../../src/browser/card.js';
-import { CARD_WATERMARK, SITE_URL } from '../../src/browser/config.js';
+import { CARD_WATERMARK } from '../../src/browser/config.js';
 import { renderMarked } from '../../src/browser/marks.js';
 import { capitalize, summarizeFindings, timesText } from '../../src/browser/summary.js';
 import { siteForHost } from './adapters.js';
@@ -258,13 +258,5 @@ $('clear-yes').addEventListener('click', async () => {
   clearButton.focus();
   $('export-note').textContent = `${removed} ${removed === 1 ? 'rating' : 'ratings'} deleted.`;
 });
-
-/* ---------- Waitlist link ---------- */
-
-if (SITE_URL) {
-  const link = $<HTMLAnchorElement>('waitlist');
-  link.href = SITE_URL;
-  link.hidden = false;
-}
 
 void setUpSwitch();

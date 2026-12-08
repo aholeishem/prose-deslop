@@ -9,18 +9,8 @@
 /** Chrome Web Store listing. Empty: the button reads "Chrome extension coming soon" and is disabled. */
 export const CHROME_STORE_URL = '';
 
-/** Where the Deslop Pro waitlist form posts (a form service URL). Empty: the form is disabled. */
-export const WAITLIST_FORM_ACTION = '';
-
 /** The open-source repository. Empty: the link is hidden. */
 export const REPO_URL = 'https://github.com/aholeishem/prose-deslop';
-
-/**
- * The public web page (the paste-and-score page, which also hosts the Deslop
- * Pro waitlist). The extension popup's "Deslop Pro: join the waitlist" link
- * opens it in a new tab. Empty: the link is hidden.
- */
-export const SITE_URL = '';
 
 /**
  * The Deslop rewrite API (see src/server). The extension's Deslop button sends

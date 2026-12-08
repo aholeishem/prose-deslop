@@ -471,10 +471,3 @@ textarea:focus-visible {
   color: var(--muted);
   font-size: 12.5px;
 }
-
-.pro-link {
-  margin-left: auto;
-  color: var(--ink);
-  font-weight: 600;
-  text-underline-offset: 3px;
-}

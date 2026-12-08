@@ -18,7 +18,7 @@ const NAMESPACES = [
   'http://www.w3.org/2000/xmlns/',
   'http://www.w3.org/1998/Math/MathML',
 ];
-const CONFIGURED = [config.CHROME_STORE_URL, config.WAITLIST_FORM_ACTION, config.REPO_URL, config.SITE_URL, config.REWRITE_API_URL].filter(Boolean);
+const CONFIGURED = [config.CHROME_STORE_URL, config.REPO_URL, config.REWRITE_API_URL].filter(Boolean);
 const API_ORIGIN = new URL(config.REWRITE_API_URL).origin;
 
 function files(dir: string): string[] {

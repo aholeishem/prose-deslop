@@ -82,7 +82,6 @@ The extension runs on `chatgpt.com`, `gemini.google.com` and `claude.ai`. Beside
 - The rewrite API (`src/server`) keeps the text and your answers in memory for the length of the request and does not log them; its access log has the method, path, status and time.
 - Ratings: the thumbs up and down after a rewrite save the reply, the rewrite and which button made it (Deslop or Ask me) to the extension's local storage in your browser, in the same format as the terminal's feedback log. Your answers to the questions are not saved. The toolbar popup can export them as a file, and its Clear feedback button deletes them after you confirm. They are never uploaded. Removing the extension deletes them too.
 - Settings: the extension also stores which sites you switched it off on and whether you have confirmed the first-click note.
-- The waitlist link in the popup opens a web page in a new tab. The extension sends nothing to it.
 
 ## Web page
 

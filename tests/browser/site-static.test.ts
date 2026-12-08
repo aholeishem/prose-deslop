@@ -7,7 +7,7 @@ import { lint } from '../../src/core/linter.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const site = join(root, 'site');
-const PAGES = ['index.html', 'teams.html'];
+const PAGES = ['index.html'];
 
 /** XML namespace identifiers: they look like URLs but are never fetched. */
 const NAMESPACES = [
@@ -18,7 +18,7 @@ const NAMESPACES = [
   'http://www.w3.org/2000/xmlns/',
   'http://www.w3.org/1998/Math/MathML',
 ];
-const CONFIGURED = [config.CHROME_STORE_URL, config.WAITLIST_FORM_ACTION, config.REPO_URL].filter(Boolean);
+const CONFIGURED = [config.CHROME_STORE_URL, config.REPO_URL].filter(Boolean);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -49,10 +49,6 @@ describe('the web page', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('builds site/dist/teams.js', () => {
-    expect(existsSync(join(site, 'dist/teams.js'))).toBe(true);
-  });
-
   describe.each(PAGES)('%s', (page) => {
     const read = () => readFileSync(join(site, page), 'utf8');
 
@@ -69,8 +65,7 @@ describe('the web page', () => {
       expect(directives.get('connect-src')).toBe("'none'");
       expect(directives.get('script-src')).toBe("'self'");
       expect(directives.get('style-src')).toBe("'self'");
-      const formAction = config.WAITLIST_FORM_ACTION ? new URL(config.WAITLIST_FORM_ACTION).origin : "'none'";
-      expect(directives.get('form-action')).toBe(formAction);
+      expect(directives.get('form-action')).toBe("'none'");
     });
 
     it('loads no inline scripts or styles, so the policy holds', () => {
@@ -96,18 +91,5 @@ describe('the web page', () => {
       expect(result.findings.map((f) => `${f.label}: ${f.text}`)).toEqual([]);
       expect(copy).not.toMatch(/—/);
     });
-
-    it('links to the other page and tags its waitlist sign-ups', () => {
-      const html = read();
-      const other = page === 'index.html' ? 'teams.html' : './';
-      expect(html).toContain(`href="${other}"`);
-      const audience = page === 'index.html' ? 'writers' : 'teams';
-      expect(html).toContain(`<input type="hidden" name="audience" value="${audience}">`);
-    });
-  });
-
-  it('asks teams for role, team size and detector spend', () => {
-    const html = readFileSync(join(site, 'teams.html'), 'utf8');
-    for (const name of ['email', 'role', 'team_size', 'detector_spend']) expect(html).toContain(`name="${name}"`);
   });
 });

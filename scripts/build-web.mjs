@@ -6,7 +6,7 @@
 //   node scripts/build-web.mjs extension zip   build the extension, then zip it
 //
 // Targets:
-//   site       site/{app,teams}.ts -> site/dist/, and each page's CSP rewritten from the config
+//   site       site/app.ts -> site/dist/, and each page's CSP rewritten from the config
 //   extension  extension/src/{content,popup,background}.ts -> extension/dist/, plus the manifest
 //              (with the rewrite API's origin from src/browser/config.ts added),
 //              popup.html, CSS and generated PNG icons, so extension/dist/ loads
@@ -52,24 +52,21 @@ async function loadConfig() {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
-/** The page's Content-Security-Policy. Nothing may connect out; only a configured form may post. */
+/** The page's Content-Security-Policy. Nothing may connect out or post a form. */
 function contentSecurityPolicy(config) {
-  let formAction = "'none'";
-  if (config.WAITLIST_FORM_ACTION) formAction = new URL(config.WAITLIST_FORM_ACTION).origin;
   return [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
     "connect-src 'none'",
-    `form-action ${formAction}`,
+    "form-action 'none'",
     "base-uri 'none'",
     "object-src 'none'",
   ].join('; ');
 }
 
-/** The site's pages: the writer page and the teams page. Each carries the same CSP. */
-const SITE_PAGES = ['site/index.html', 'site/teams.html'];
+const SITE_PAGES = ['site/index.html'];
 
 /** Rewrite the CSP meta tag in each site page so it matches the config. */
 async function writeSitePolicy() {
@@ -129,7 +126,7 @@ async function zipExtension() {
 
 const TARGETS = {
   site: {
-    entryPoints: { app: at('site/app.ts'), teams: at('site/teams.ts') },
+    entryPoints: { app: at('site/app.ts') },
     outdir: at('site/dist'),
     after: writeSitePolicy,
   },

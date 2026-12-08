@@ -563,8 +563,7 @@ input:disabled {
   margin-top: 72px;
 }
 
-.about h2,
-.pro h2 {
+.about h2 {
   font: 600 clamp(26px, 4vw, 32px)/1.2 var(--serif);
   letter-spacing: -0.01em;
 }
@@ -594,43 +593,6 @@ input:disabled {
 
 .about strong {
   color: var(--ink);
-}
-
-/* Pro */
-.pro {
-  margin-top: 64px;
-}
-
-.pro-panel > p {
-  margin-top: 8px;
-  color: var(--muted);
-  max-width: 40em;
-}
-
-.waitlist {
-  margin-top: 20px;
-  max-width: 560px;
-}
-
-.waitlist .field-label {
-  margin-bottom: 8px;
-  font-size: 15px;
-}
-
-.waitlist-row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.waitlist-row input {
-  flex: 1 1 220px;
-  min-height: 44px;
-  padding: 8px 14px;
-}
-
-.waitlist .hint {
-  margin-top: 8px;
 }
 
 /* Footer */
@@ -714,18 +676,6 @@ input:disabled {
     font-size: 17px;
     gap: 8px;
   }
-}
-
-/* Links between the writer and team pages */
-.cross-link {
-  margin-top: 18px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.cross-link a {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .foot-links {
@@ -966,10 +916,6 @@ input:disabled {
   }
 }
 
-.waitlist-wide {
-  max-width: 640px;
-}
-
 .form-grid {
   display: grid;
   gap: 14px;
@@ -984,12 +930,6 @@ input:disabled {
   .form-field-full {
     grid-column: 1 / -1;
   }
-}
-
-.waitlist-wide input[type="email"],
-.waitlist-wide select {
-  min-height: 44px;
-  padding: 8px 14px;
 }
 
 select {

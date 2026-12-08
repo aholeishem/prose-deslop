@@ -6,7 +6,6 @@ import { CARD_WATERMARK, CHROME_STORE_URL, REPO_URL } from '../src/browser/confi
 import { renderMarked } from '../src/browser/marks.js';
 import { capitalize, summarizeFindings, timesText } from '../src/browser/summary.js';
 import { SAMPLE_POST } from './sample.js';
-import { wireWaitlist } from './waitlist.js';
 
 const DEBOUNCE_MS = 140;
 const ANNOUNCE_MS = 900;
@@ -309,8 +308,6 @@ if (CHROME_STORE_URL) {
   chrome.removeAttribute('role');
   chrome.textContent = 'Add to Chrome';
 }
-
-wireWaitlist($<HTMLFormElement>('waitlist'), $('waitlist-note'), 'One email when Pro is ready. Nothing else.');
 
 const repo = $<HTMLAnchorElement>('repo');
 if (REPO_URL) {
