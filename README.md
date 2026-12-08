@@ -226,7 +226,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: OWNER/prose-deslop@v0
+      - uses: aholeishem/prose-deslop@v0
         with:
           max-score: 40
 ```

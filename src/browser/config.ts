@@ -13,7 +13,7 @@ export const CHROME_STORE_URL = '';
 export const WAITLIST_FORM_ACTION = '';
 
 /** The open-source repository. Empty: the link is hidden. */
-export const REPO_URL = '';
+export const REPO_URL = 'https://github.com/aholeishem/prose-deslop';
 
 /**
  * The public web page (the paste-and-score page, which also hosts the Deslop
