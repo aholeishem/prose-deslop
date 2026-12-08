@@ -26,6 +26,8 @@ import { thumbRecord, type Side } from './record.js';
 import {
   applyToDom,
   ASK_MESSAGE,
+  NEEDS_KEY,
+  OPTIONS_MESSAGE,
   REWRITE_MESSAGE,
   type Answer,
   type AskReply,
@@ -33,7 +35,7 @@ import {
   type RewriteReply,
   type RewriteRequest,
 } from './rewrite.js';
-import { appendFeedback, onSiteSwitch, readRewriteConfirmed, readSiteOn, writeRewriteConfirmed } from './settings.js';
+import { appendFeedback, onSiteSwitch, readLlm, readRewriteConfirmed, readSiteOn, writeRewriteConfirmed } from './settings.js';
 import { Notice, Pill, Tooltip, themeOf, type Busy, type Theme, type TipItem } from './ui.js';
 
 /** Wait this long after the last DOM change before looking. */
@@ -44,7 +46,7 @@ const STABLE_MS = 600;
 const LINT_BUDGET_MS = 40;
 
 export const CONFIRM_QUESTION =
-  "Deslop will send this reply's text to the Deslop rewrite service and show the rewrite here. Nothing is posted in the chat. Continue?";
+  "Deslop will send this reply's text to your AI provider, using your own API key, and show the rewrite here. Nothing is posted in the chat. Continue?";
 export const UNREADABLE = "Deslop can't read this page layout yet.";
 export const NO_QUESTIONS = 'Nothing here needs a question. Use Deslop for a plain rewrite.';
 const RESTARTED = 'Deslop was updated or restarted. Reload the page and try again.';
@@ -493,8 +495,17 @@ class Controller {
     if (anchor.nextElementSibling !== pill.host) anchor.after(pill.host);
   }
 
-  /** The one-time note that the reply goes to the rewrite service. False when the person cancels. */
+  /** The one-time note that the reply goes to the writer's provider. False when there is no key yet, or the person cancels. */
   private async confirmOnce(pill: Pill): Promise<boolean> {
+    if (!(await readLlm())) {
+      pill.message(NEEDS_KEY);
+      try {
+        await chrome.runtime.sendMessage({ type: OPTIONS_MESSAGE });
+      } catch {
+        // The worker is gone; the message above still says what to do.
+      }
+      return false;
+    }
     if (await readRewriteConfirmed()) return true;
     const ok = await pill.confirm(CONFIRM_QUESTION);
     if (ok) await writeRewriteConfirmed();

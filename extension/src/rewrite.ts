@@ -9,6 +9,8 @@ import { extract, spanToBoundaries, type DomNode, type ExtractOptions } from './
 export const REWRITE_MESSAGE = 'deslop:rewrite';
 export const ASK_MESSAGE = 'deslop:ask';
 
+export const NEEDS_KEY = "Add your own API key in Deslop's settings to rewrite. Opening settings.";
+
 /** The writer's answer to one question from the ask step. */
 export interface Answer {
   id: number;
@@ -35,7 +37,7 @@ export interface Question {
   passage: string;
 }
 
-/** What the API's /v1/ask returns (src/server/rewrite.ts, AskResponse). */
+/** What the ask step returns (src/server/rewrite.ts, AskResponse). */
 export interface AskResult {
   questions: Question[];
   before: { score: number; band: ScoreBand };
@@ -43,7 +45,7 @@ export interface AskResult {
 
 export type AskReply = { ok: true; result: AskResult } | { ok: false; message: string };
 
-/** What the API returns (src/server/rewrite.ts, RewriteResponse). */
+/** What the rewrite returns (src/server/rewrite.ts, RewriteResponse). */
 export interface RewriteResult {
   text: string;
   replacements: { start: number; end: number; text: string }[];
@@ -70,12 +72,15 @@ export function isAskRequest(m: unknown): m is AskRequest {
   return typeof m === 'object' && m !== null && (m as AskRequest).type === ASK_MESSAGE && typeof (m as AskRequest).text === 'string';
 }
 
-export function rewriteEndpoint(base: string): string {
-  return `${base.replace(/\/+$/, '')}/v1/rewrite`;
+export const OPTIONS_MESSAGE = 'deslop:options';
+
+/** Ask the background worker to open the settings page (a content script cannot). */
+export interface OptionsRequest {
+  type: typeof OPTIONS_MESSAGE;
 }
 
-export function askEndpoint(base: string): string {
-  return `${base.replace(/\/+$/, '')}/v1/ask`;
+export function isOptionsRequest(m: unknown): m is OptionsRequest {
+  return typeof m === 'object' && m !== null && (m as OptionsRequest).type === OPTIONS_MESSAGE;
 }
 
 /** Markdown markers the extracted text carries but the page shows as formatting, never as characters. */

@@ -199,7 +199,7 @@ export interface PillAnswer {
   answer: string;
 }
 
-export const ANSWERS_NOTE = 'Your answers are sent to the Deslop rewrite service with the reply.';
+export const ANSWERS_NOTE = 'Your answers are sent to your AI provider with the reply.';
 /** Longest answer the rewrite API accepts. */
 const MAX_ANSWER_CHARS = 500;
 

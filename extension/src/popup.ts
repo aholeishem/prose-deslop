@@ -259,4 +259,6 @@ $('clear-yes').addEventListener('click', async () => {
   $('export-note').textContent = `${removed} ${removed === 1 ? 'rating' : 'ratings'} deleted.`;
 });
 
+$('settings').addEventListener('click', () => void chrome.runtime.openOptionsPage());
+
 void setUpSwitch();

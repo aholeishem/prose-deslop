@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Deslop settings</title>
+  <link rel="stylesheet" href="options.css">
+  <script src="options.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Deslop settings</h1>
+    <p class="lead">Checking and underlining work without any setup. The Deslop and Ask me buttons need a model, and they use your own account with one of these providers.</p>
+
+    <form id="form" novalidate>
+      <label for="provider" class="field-label">Provider</label>
+      <select id="provider"></select>
+
+      <label for="key" class="field-label">API key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key">
+
+      <label for="model" class="field-label">Model <span class="optional">(optional)</span></label>
+      <input id="model" type="text" autocomplete="off" spellcheck="false">
+      <p class="hint" id="model-hint"></p>
+
+      <div class="actions">
+        <button type="submit" class="button button-primary">Save</button>
+        <button type="button" id="remove" class="button">Remove key</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <h2>Where your key goes</h2>
+    <ul class="notes">
+      <li>The key is stored in this browser, on this computer. It is not synced and not sent to us.</li>
+      <li>It is sent only to the provider you pick, from the extension itself. Chat sites never see it.</li>
+      <li>When you press Deslop, the text of that one reply goes to the same provider. You pay your provider for that call.</li>
+      <li>Use a key with a spending limit if your provider offers one.</li>
+    </ul>
+  </main>
+</body>
+</html>

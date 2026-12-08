@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as config from '../../src/browser/config.js';
 import { lint } from '../../src/core/linter.js';
+import { PROVIDERS } from '../../extension/src/llm-settings.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const dist = join(root, 'extension/dist');
@@ -18,8 +19,9 @@ const NAMESPACES = [
   'http://www.w3.org/2000/xmlns/',
   'http://www.w3.org/1998/Math/MathML',
 ];
-const CONFIGURED = [config.CHROME_STORE_URL, config.REPO_URL, config.REWRITE_API_URL].filter(Boolean);
-const API_ORIGIN = new URL(config.REWRITE_API_URL).origin;
+const CONFIGURED = [config.CHROME_STORE_URL, config.REPO_URL].filter(Boolean);
+/** The only places a key may go: the three providers' own addresses. */
+const PROVIDER_ORIGINS = Object.values(PROVIDERS).map((p) => p.origin);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -34,7 +36,7 @@ describe('the built extension', () => {
   }, 60_000);
 
   it('has everything "Load unpacked" needs', () => {
-    for (const f of ['manifest.json', 'content.js', 'content.css', 'popup.html', 'popup.js', 'popup.css', 'background.js']) {
+    for (const f of ['manifest.json', 'content.js', 'content.css', 'popup.html', 'popup.js', 'popup.css', 'options.html', 'options.js', 'options.css', 'background.js']) {
       expect(existsSync(join(dist, f)), f).toBe(true);
     }
     const manifest = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
@@ -51,7 +53,7 @@ describe('the built extension', () => {
     }
   });
 
-  it('names no outside URL except the three hosts, the configured constants and XML namespaces', () => {
+  it('names no outside URL except the three chat sites, the three providers, the configured constants and XML namespaces', () => {
     const offenders: string[] = [];
     for (const file of files(dist).filter((f) => /\.(html|css|js|json|svg)$/.test(f))) {
       const text = readFileSync(file, 'utf8');
@@ -60,6 +62,7 @@ describe('the built extension', () => {
         const allowed =
           NAMESPACES.some((ns) => url.startsWith(ns)) ||
           CONFIGURED.some((c) => url.startsWith(c)) ||
+          PROVIDER_ORIGINS.some((o) => url.startsWith(o)) ||
           HOSTS.includes(url);
         if (!allowed) offenders.push(`${relative(root, file)}: ${url}`);
       }
@@ -67,22 +70,27 @@ describe('the built extension', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('calls the network only from the background worker, and only the rewrite API', () => {
-    for (const file of ['content.js', 'popup.js']) {
+  it('calls the network only from the background worker, and only the three providers', () => {
+    for (const file of ['content.js', 'popup.js', 'options.js']) {
       const code = readFileSync(join(dist, file), 'utf8');
       expect(code, file).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource/);
     }
     const worker = readFileSync(join(dist, 'background.js'), 'utf8');
-    expect(worker).toMatch(/\bfetch\(/);
     expect(worker).not.toMatch(/XMLHttpRequest|WebSocket|sendBeacon|EventSource/);
-    expect([...worker.matchAll(/https?:\/\/[^\s"'`)<>\\]*/g)].map((m) => m[0])).toEqual([config.REWRITE_API_URL]);
+    const urls = [...worker.matchAll(/https?:\/\/[^\s"'`)<>\\]*/g)].map((m) => m[0]);
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) expect(PROVIDER_ORIGINS.some((o) => url.startsWith(o)), url).toBe(true);
   });
 
-  it('adds the rewrite API, and only it, to the built manifest', () => {
+  it('ships the manifest as written: the providers are optional permissions, asked for when a key is saved', () => {
     const built = JSON.parse(readFileSync(join(dist, 'manifest.json'), 'utf8'));
-    expect(built.host_permissions).toEqual([...HOSTS, `${API_ORIGIN}/*`]);
-    expect(built.content_security_policy.extension_pages).toContain(`connect-src ${API_ORIGIN};`);
+    const source = JSON.parse(readFileSync(join(root, 'extension/manifest.json'), 'utf8'));
+    expect(built).toEqual(source);
+    expect(built.host_permissions).toEqual(HOSTS);
+    expect(built.optional_host_permissions).toEqual(PROVIDER_ORIGINS.map((o) => `${o}/*`));
+    expect(built.content_security_policy.extension_pages).toContain(`connect-src ${PROVIDER_ORIGINS.join(' ')};`);
     expect(built.background).toEqual({ service_worker: 'background.js' });
+    expect(built.options_ui).toEqual({ page: 'options.html', open_in_tab: true });
   });
 });
 
@@ -96,17 +104,18 @@ describe('the manifest', () => {
     expect(manifest.description.length).toBeLessThanOrEqual(132);
   });
 
-  it('asks for storage and the three hosts only (the build adds the rewrite API)', () => {
+  it('asks for storage and the three chat sites up front, and nothing else', () => {
     expect(manifest.permissions).toEqual(['storage']);
     expect(manifest.host_permissions).toEqual(HOSTS);
     expect(manifest.optional_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toEqual(PROVIDER_ORIGINS.map((o) => `${o}/*`));
     expect(manifest.background).toEqual({ service_worker: 'background.js' });
     expect(manifest.web_accessible_resources).toBeUndefined();
     expect(manifest.content_scripts).toHaveLength(1);
     expect(manifest.content_scripts[0].matches).toEqual(HOSTS);
   });
 
-  it('has a strict extension-page CSP that forbids connections until the build allows the API', () => {
+  it('has a strict extension-page CSP that allows connections only to the three providers', () => {
     const csp: string = manifest.content_security_policy.extension_pages;
     const directives = new Map(
       csp.split(';').map((d) => {
@@ -116,12 +125,12 @@ describe('the manifest', () => {
     );
     expect(directives.get('default-src')).toBe("'none'");
     expect(directives.get('script-src')).toBe("'self'");
-    expect(directives.get('connect-src')).toBe("'none'");
+    expect(directives.get('connect-src')).toBe(PROVIDER_ORIGINS.join(' '));
     expect(directives.get('object-src')).toBe("'none'");
   });
 
-  it('the popup has no inline scripts, styles or handlers', () => {
-    const html = readFileSync(join(root, 'extension/popup.html'), 'utf8');
+  it.each(['popup.html', 'options.html'])('%s has no inline scripts, styles or handlers', (page) => {
+    const html = readFileSync(join(root, 'extension', page), 'utf8');
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
     expect(html).not.toMatch(/<style[\s>]/);
     expect(html).not.toMatch(/\sstyle="/);
@@ -156,13 +165,15 @@ describe('the store listing copy', () => {
 
 describe('user-facing strings in the extension', () => {
   it('pill, popup and notice copy is free of the patterns it flags', () => {
-    const sources = ['extension/src/content.ts', 'extension/src/ui.ts', 'extension/src/popup.ts'].map((f) =>
+    const sources = ['extension/src/content.ts', 'extension/src/ui.ts', 'extension/src/popup.ts', 'extension/src/options.ts', 'extension/src/rewrite.ts'].map((f) =>
       readFileSync(join(root, f), 'utf8'),
     );
     const strings = sources
       .flatMap((s) => [...s.matchAll(/(?:message|confirm|show|textContent =|CONFIRM_QUESTION =|UNREADABLE =|NO_QUESTIONS =|ANSWERS_NOTE =|COPY_NOTE =)\(?\s*\n?\s*(['"`])([^'"`]{12,})\1/g)])
       .map((m) => m[2]!);
-    const html = readFileSync(join(root, 'extension/popup.html'), 'utf8')
+    const html = ['popup.html', 'options.html']
+      .map((f) => readFileSync(join(root, 'extension', f), 'utf8'))
+      .join('\n')
       .replace(/<svg[\s\S]*?<\/svg>/g, '')
       .replace(/<[^>]+>/g, '\n');
     const copy = [...strings, html].join('\n\n');

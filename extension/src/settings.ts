@@ -5,17 +5,21 @@
  * - `deslop.sites`: { [host]: false } for sites switched off (on is the default).
  * - `deslop.rewriteConfirmed`: true once the person agreed to the one-time note
  *   about sending a reply's text to the rewrite service.
+ * - `deslop.llm`: the writer's own provider, API key and model, for rewrites.
+ *   It stays on this computer and goes only to that provider.
  * - `deslop.feedback`: FeedbackRecord[], appended on each thumbs click.
  *
  * The pure helpers at the top are tested; the async ones wrap chrome.storage.
  */
 
 import type { FeedbackRecord } from '../../src/core/feedback.js';
+import { parseLlm, type LlmSettings } from './llm-settings.js';
 import { withRecord } from './record.js';
 
 export const KEYS = {
   sites: 'deslop.sites',
   rewriteConfirmed: 'deslop.rewriteConfirmed',
+  llm: 'deslop.llm',
   feedback: 'deslop.feedback',
 } as const;
 
@@ -87,6 +91,19 @@ export async function readRewriteConfirmed(): Promise<boolean> {
 
 export async function writeRewriteConfirmed(): Promise<void> {
   await write(KEYS.rewriteConfirmed, true);
+}
+
+export async function readLlm(): Promise<LlmSettings | null> {
+  return parseLlm(await read<unknown>(KEYS.llm));
+}
+
+export async function writeLlm(settings: LlmSettings): Promise<void> {
+  await write(KEYS.llm, settings);
+}
+
+export async function clearLlm(): Promise<void> {
+  const store = area();
+  if (store) await store.remove(KEYS.llm);
 }
 
 export async function readFeedback(): Promise<FeedbackRecord[]> {
