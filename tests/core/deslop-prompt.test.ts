@@ -7,6 +7,8 @@ import {
 } from '../../src/core/deslop-prompt.js';
 import { lint } from '../../src/core/linter.js';
 import type { Finding } from '../../src/core/types.js';
+import { askSystemPrompt } from '../../src/fix/ask.js';
+import { systemPrompt } from '../../src/fix/prompt.js';
 import * as api from '../../src/index.js';
 import { finding } from '../browser/helpers.js';
 
@@ -124,6 +126,9 @@ describe('prompt wording', () => {
   const prompts = {
     rewrite: buildRewritePrompt(SLOPPY, findings),
     followUp: buildFollowUpPrompt(findings),
+    // The "Ask me" fix: choosing questions, and rewriting with the writer's answers.
+    askQuestions: askSystemPrompt(),
+    rewriteWithAnswers: systemPrompt('spans', { answers: true }),
   };
 
   for (const [name, prompt] of Object.entries(prompts)) {

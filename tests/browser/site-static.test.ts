@@ -7,6 +7,7 @@ import { lint } from '../../src/core/linter.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const site = join(root, 'site');
+const PAGES = ['index.html', 'teams.html'];
 
 /** XML namespace identifiers: they look like URLs but are never fetched. */
 const NAMESPACES = [
@@ -48,43 +49,65 @@ describe('the web page', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('has a Content-Security-Policy that forbids every connection', () => {
-    const html = readFileSync(join(site, 'index.html'), 'utf8');
-    const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)?.[1];
-    expect(csp).toBeDefined();
-    const directives = new Map(
-      csp!.split(';').map((d) => {
-        const [name, ...values] = d.trim().split(/\s+/);
-        return [name!, values.join(' ')] as const;
-      }),
-    );
-    expect(directives.get('default-src')).toBe("'none'");
-    expect(directives.get('connect-src')).toBe("'none'");
-    expect(directives.get('script-src')).toBe("'self'");
-    expect(directives.get('style-src')).toBe("'self'");
-    const formAction = config.WAITLIST_FORM_ACTION ? new URL(config.WAITLIST_FORM_ACTION).origin : "'none'";
-    expect(directives.get('form-action')).toBe(formAction);
+  it('builds site/dist/teams.js', () => {
+    expect(existsSync(join(site, 'dist/teams.js'))).toBe(true);
   });
 
-  it('loads no inline scripts or styles, so the policy holds', () => {
-    const html = readFileSync(join(site, 'index.html'), 'utf8');
-    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
-    expect(html).not.toMatch(/<style[\s>]/);
-    expect(html).not.toMatch(/\sstyle="/);
-    expect(html).not.toMatch(/\son[a-z]+="/);
+  describe.each(PAGES)('%s', (page) => {
+    const read = () => readFileSync(join(site, page), 'utf8');
+
+    it('has a Content-Security-Policy that forbids every connection', () => {
+      const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(read())?.[1];
+      expect(csp).toBeDefined();
+      const directives = new Map(
+        csp!.split(';').map((d) => {
+          const [name, ...values] = d.trim().split(/\s+/);
+          return [name!, values.join(' ')] as const;
+        }),
+      );
+      expect(directives.get('default-src')).toBe("'none'");
+      expect(directives.get('connect-src')).toBe("'none'");
+      expect(directives.get('script-src')).toBe("'self'");
+      expect(directives.get('style-src')).toBe("'self'");
+      const formAction = config.WAITLIST_FORM_ACTION ? new URL(config.WAITLIST_FORM_ACTION).origin : "'none'";
+      expect(directives.get('form-action')).toBe(formAction);
+    });
+
+    it('loads no inline scripts or styles, so the policy holds', () => {
+      const html = read();
+      expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+      expect(html).not.toMatch(/<style[\s>]/);
+      expect(html).not.toMatch(/\sstyle="/);
+      expect(html).not.toMatch(/\son[a-z]+="/);
+    });
+
+    it('page copy is free of the patterns it warns about', () => {
+      const html = read();
+      // Quoted example output (<pre>) is the flagged text on purpose, not page copy.
+      const body = html.slice(html.indexOf('<body')).replace(/<pre[\s\S]*?<\/pre>/g, '');
+      const copy = body
+        .replace(/<svg[\s\S]*?<\/svg>/g, '')
+        .replace(/<option[\s\S]*?<\/option>/g, '')
+        .replace(/<(br|\/p|\/h[1-6]|\/li|\/div|\/label|\/button|\/a|\/th|\/td)>/g, '$&\n\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n\s*\n\s*/g, '\n\n');
+      const result = lint(copy);
+      expect(result.findings.map((f) => `${f.label}: ${f.text}`)).toEqual([]);
+      expect(copy).not.toMatch(/—/);
+    });
+
+    it('links to the other page and tags its waitlist sign-ups', () => {
+      const html = read();
+      const other = page === 'index.html' ? 'teams.html' : './';
+      expect(html).toContain(`href="${other}"`);
+      const audience = page === 'index.html' ? 'writers' : 'teams';
+      expect(html).toContain(`<input type="hidden" name="audience" value="${audience}">`);
+    });
   });
 
-  it('page copy is free of the patterns it warns about', () => {
-    const html = readFileSync(join(site, 'index.html'), 'utf8');
-    const body = html.slice(html.indexOf('<body'));
-    const copy = body
-      .replace(/<svg[\s\S]*?<\/svg>/g, '')
-      .replace(/<(br|\/p|\/h[1-6]|\/li|\/div|\/label|\/button|\/a)>/g, '$&\n\n')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/[ \t]+/g, ' ')
-      .replace(/\n\s*\n\s*/g, '\n\n');
-    const result = lint(copy);
-    expect(result.findings.map((f) => `${f.label}: ${f.text}`)).toEqual([]);
-    expect(copy).not.toMatch(/—/);
+  it('asks teams for role, team size and detector spend', () => {
+    const html = readFileSync(join(site, 'teams.html'), 'utf8');
+    for (const name of ['email', 'role', 'team_size', 'detector_spend']) expect(html).toContain(`name="${name}"`);
   });
 });

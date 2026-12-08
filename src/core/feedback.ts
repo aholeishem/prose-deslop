@@ -8,6 +8,8 @@ export const FEEDBACK_CONTEXT_CHARS = 300;
 
 export type FeedbackSource = 'cli' | 'extension' | 'mcp';
 export type FeedbackDecision = 'accepted' | 'rejected' | 'edited';
+/** How the rewrite was made: a plain rewrite, or one that used the writer's answers to questions. */
+export type FeedbackMethod = 'rewrite' | 'ask';
 
 /**
  * One decision on one rewrite, as appended to `.deslop/feedback.jsonl` (CLI)
@@ -24,6 +26,11 @@ export interface FeedbackRecord {
   ts: string;
   tool: { version: string; rulesetHash: string };
   source: FeedbackSource;
+  /**
+   * How the rewrite was made. Written only by callers that offer more than
+   * one way (the extension); absent means a plain rewrite.
+   */
+  method?: FeedbackMethod;
   doc: { file: string | null; lang: string; format: 'markdown' | 'text' };
   unit: { start: number; end: number; line: number };
   context: { before: string; after: string };
@@ -49,6 +56,8 @@ export interface FeedbackInput {
   version: string;
   rulesetHash: string;
   source: FeedbackSource;
+  /** Written into the record only when given. See `FeedbackRecord.method`. */
+  method?: FeedbackMethod;
   /** The whole document the unit sits in, for context. */
   text: string;
   file?: string | null;
@@ -105,6 +114,7 @@ export function makeFeedbackRecord(input: FeedbackInput): FeedbackRecord {
     ts,
     tool: { version: input.version, rulesetHash: input.rulesetHash },
     source: input.source,
+    ...(input.method !== undefined ? { method: input.method } : {}),
     doc: { file, lang: input.lang ?? 'en', format: input.format ?? formatOf(file) },
     unit: { start: unit.start, end: unit.end, line: unit.line ?? lineAt(text, unit.start) },
     context: {

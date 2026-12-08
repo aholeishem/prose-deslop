@@ -160,7 +160,7 @@ describe('user-facing strings in the extension', () => {
       readFileSync(join(root, f), 'utf8'),
     );
     const strings = sources
-      .flatMap((s) => [...s.matchAll(/(?:message|confirm|show|textContent =|CONFIRM_QUESTION =|UNREADABLE =|COPY_NOTE =)\(?\s*\n?\s*(['"`])([^'"`]{12,})\1/g)])
+      .flatMap((s) => [...s.matchAll(/(?:message|confirm|show|textContent =|CONFIRM_QUESTION =|UNREADABLE =|NO_QUESTIONS =|ANSWERS_NOTE =|COPY_NOTE =)\(?\s*\n?\s*(['"`])([^'"`]{12,})\1/g)])
       .map((m) => m[2]!);
     const html = readFileSync(join(root, 'extension/popup.html'), 'utf8')
       .replace(/<svg[\s\S]*?<\/svg>/g, '')

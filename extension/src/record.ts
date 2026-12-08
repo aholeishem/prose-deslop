@@ -1,11 +1,12 @@
 /**
  * Feedback records for a thumbs click, in the shared schema
- * (`src/core/feedback.ts`), with source "extension" and no model fields:
+ * (`src/core/feedback.ts`), with source "extension", the method that made
+ * the rewrite, and no model fields:
  * the model runs behind the Deslop rewrite API, which the extension never sees into.
  */
 
 import { resolveRules } from '../../src/core/config.js';
-import { makeFeedbackRecord, rulesetHash, type FeedbackRecord } from '../../src/core/feedback.js';
+import { makeFeedbackRecord, rulesetHash, type FeedbackMethod, type FeedbackRecord } from '../../src/core/feedback.js';
 import { builtinRules } from '../../src/rules/index.js';
 import type { Finding } from '../../src/core/types.js';
 
@@ -32,6 +33,8 @@ export interface ThumbInput {
   after: Side;
   /** Thumbs up: the rewrite is better. Thumbs down: it is not. */
   thumb: 'up' | 'down';
+  /** Which button made the rewrite: Deslop ("rewrite") or Ask me ("ask"). Default "rewrite". */
+  method?: FeedbackMethod;
   /** Injected by tests. */
   id?: string;
   ts?: string | Date;
@@ -48,6 +51,8 @@ export function thumbRecord(input: ThumbInput): FeedbackRecord {
     version: EXTENSION_VERSION,
     rulesetHash: extensionRulesetHash(),
     source: 'extension',
+    // Always written here, so the two fixes can be compared by thumbs-up rate.
+    method: input.method ?? 'rewrite',
     text: before.text,
     file: null,
     format: 'markdown',

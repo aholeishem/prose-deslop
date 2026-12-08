@@ -177,7 +177,7 @@
         } else if (act === 'records') {
           const { 'deslop.feedback': records = [] } = await store.get('deslop.feedback');
           out.hidden = false;
-          out.textContent = `${records.length} record(s)\n` + JSON.stringify(records.map((r) => ({ decision: r.decision, scores: r.scores, source: r.source })), null, 1);
+          out.textContent = `${records.length} record(s)\n` + JSON.stringify(records.map((r) => ({ decision: r.decision, method: r.method, scores: r.scores, source: r.source })), null, 1);
         } else if (act === 'reset') {
           await store.clear();
           out.hidden = false;

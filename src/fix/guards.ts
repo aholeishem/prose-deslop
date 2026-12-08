@@ -16,6 +16,7 @@ export type GuardId =
   | 'emails'
   | 'names'
   | 'em-dashes'
+  | 'invented'
   | 'lint';
 
 export interface GuardFailure {
@@ -139,6 +140,34 @@ export interface TextGuardOptions {
   bounds?: LengthBounds;
   /** The unit is a heading, so title-cased words are not names. */
   heading?: boolean;
+  /**
+   * Where new facts may come from besides the original passage, such as the
+   * whole document plus the writer's answer. When set, the "invented" guard
+   * fails any number, URL, link target, email address or name in the rewrite
+   * that appears in neither the passage nor this text.
+   */
+  additionsFrom?: string;
+}
+
+/** A number without its currency sign, unit or separators: "$1,200" and "1200" both give "1200", "40%" gives "40". */
+function numberCore(n: string): string {
+  return n.replace(/^[$€£¥]/, '').replace(/(?:%|[A-Za-z]{1,3})$/, '').replace(/,/g, '');
+}
+
+/** Facts in `rewrite` that appear in neither `original` nor `source`. */
+function invented(original: string, rewrite: string, source: string, heading: boolean | undefined): string[] {
+  const from = `${original}\n${source}`;
+  const lowerFrom = from.toLowerCase();
+  const got = protectedTokens(rewrite, { heading });
+  const cores = new Set([...from.matchAll(NUMBER_RE)].map((m) => numberCore(m[0])));
+  const known = new Set([...words(from)].map((w) => w.toLowerCase()));
+  return unique([
+    ...got.numbers.filter((n) => !cores.has(numberCore(n))),
+    ...got.urls.filter((u) => !from.includes(u)),
+    ...got.links.filter((l) => !from.includes(l)),
+    ...got.emails.filter((e) => !lowerFrom.includes(e.toLowerCase())),
+    ...got.names.filter((n) => !known.has(n.toLowerCase())),
+  ]);
 }
 
 /** The guards that need only the two strings: everything except the lint check. */
@@ -179,6 +208,15 @@ export function checkText(original: string, rewrite: string, options: TextGuardO
   const dashesBefore = a.match(EM_DASH)?.length ?? 0;
   const dashesAfter = b.match(EM_DASH)?.length ?? 0;
   if (dashesAfter > dashesBefore) failed.push({ guard: 'em-dashes', message: 'added em dashes' });
+
+  if (options.additionsFrom !== undefined) {
+    const added = invented(a, b, options.additionsFrom, options.heading);
+    if (added.length) {
+      const shown = added.slice(0, 3).map((x) => `"${x}"`).join(', ');
+      const more = added.length > 3 ? ` and ${added.length - 3} more` : '';
+      failed.push({ guard: 'invented', message: `added ${shown}${more}, which appear in neither the passage nor the answer` });
+    }
+  }
   return failed;
 }
 
@@ -212,6 +250,8 @@ export interface RewriteCheck {
   /** The document's lint result before the rewrite, if already known. */
   before?: LintResult;
   bounds?: LengthBounds;
+  /** See `TextGuardOptions.additionsFrom`. */
+  additionsFrom?: string;
 }
 
 /** Splice one rewrite into the document. */
@@ -225,7 +265,11 @@ export function spliceOne(text: string, span: Span, replacement: string): string
  */
 export function checkRewrite(check: RewriteCheck): GuardResult {
   const { text, unit, rewrite } = check;
-  const failed = checkText(unit.text, rewrite, { bounds: check.bounds, heading: unit.kind === 'heading' });
+  const failed = checkText(unit.text, rewrite, {
+    bounds: check.bounds,
+    heading: unit.kind === 'heading',
+    ...(check.additionsFrom !== undefined ? { additionsFrom: check.additionsFrom } : {}),
+  });
   if (failed.some((f) => f.guard === 'empty' || f.guard === 'identical')) return { passed: false, failed };
 
   const before = check.before ?? lint(text, check.lint);

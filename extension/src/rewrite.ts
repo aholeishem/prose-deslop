@@ -7,11 +7,41 @@ import type { ScoreBand } from '../../src/core/score.js';
 import { extract, spanToBoundaries, type DomNode, type ExtractOptions } from './extract.js';
 
 export const REWRITE_MESSAGE = 'deslop:rewrite';
+export const ASK_MESSAGE = 'deslop:ask';
+
+/** The writer's answer to one question from the ask step. */
+export interface Answer {
+  id: number;
+  question: string;
+  answer: string;
+}
 
 export interface RewriteRequest {
   type: typeof REWRITE_MESSAGE;
   text: string;
+  /** The writer's answers, for the "Ask me" fix. */
+  answers?: Answer[];
 }
+
+export interface AskRequest {
+  type: typeof ASK_MESSAGE;
+  text: string;
+}
+
+/** One question for the writer (src/fix/ask.ts, Question). */
+export interface Question {
+  id: number;
+  question: string;
+  passage: string;
+}
+
+/** What the API's /v1/ask returns (src/server/rewrite.ts, AskResponse). */
+export interface AskResult {
+  questions: Question[];
+  before: { score: number; band: ScoreBand };
+}
+
+export type AskReply = { ok: true; result: AskResult } | { ok: false; message: string };
 
 /** What the API returns (src/server/rewrite.ts, RewriteResponse). */
 export interface RewriteResult {
@@ -25,12 +55,27 @@ export interface RewriteResult {
 
 export type RewriteReply = { ok: true; result: RewriteResult } | { ok: false; message: string };
 
+function isAnswer(a: unknown): a is Answer {
+  const r = a as Answer;
+  return typeof a === 'object' && a !== null && Number.isInteger(r.id) && typeof r.question === 'string' && typeof r.answer === 'string';
+}
+
 export function isRewriteRequest(m: unknown): m is RewriteRequest {
-  return typeof m === 'object' && m !== null && (m as RewriteRequest).type === REWRITE_MESSAGE && typeof (m as RewriteRequest).text === 'string';
+  if (typeof m !== 'object' || m === null) return false;
+  const r = m as RewriteRequest;
+  return r.type === REWRITE_MESSAGE && typeof r.text === 'string' && (r.answers === undefined || (Array.isArray(r.answers) && r.answers.every(isAnswer)));
+}
+
+export function isAskRequest(m: unknown): m is AskRequest {
+  return typeof m === 'object' && m !== null && (m as AskRequest).type === ASK_MESSAGE && typeof (m as AskRequest).text === 'string';
 }
 
 export function rewriteEndpoint(base: string): string {
   return `${base.replace(/\/+$/, '')}/v1/rewrite`;
+}
+
+export function askEndpoint(base: string): string {
+  return `${base.replace(/\/+$/, '')}/v1/ask`;
 }
 
 /** Markdown markers the extracted text carries but the page shows as formatting, never as characters. */

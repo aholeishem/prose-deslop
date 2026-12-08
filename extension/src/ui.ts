@@ -78,6 +78,18 @@ button.icon[aria-pressed="true"] { background: var(--accent); border-color: var(
 .message strong { color: var(--ink); font-weight: 600; }
 .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 4px 2px 0; }
 .confirm p { margin: 0; flex: 1 1 260px; }
+.pill.form { display: block; width: min(100%, 560px); padding: 12px 14px; border-radius: 14px; }
+.questions { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.questions .field { display: flex; flex-direction: column; gap: 5px; }
+.questions label { font-weight: 600; }
+.questions .passage { color: var(--muted); font-size: 12px; }
+.questions input {
+  font: 13px/1.35 var(--sans); color: var(--ink); background: var(--soft);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; width: 100%;
+}
+.questions input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.questions .privacy { margin: 0; color: var(--muted); font-size: 12px; }
+.questions .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .note { display: block; margin: 6px 0 0 4px; color: var(--muted); font-size: 12px; }
 `;
 
@@ -148,7 +160,7 @@ export interface PillView {
   band: string;
   /** For "after": the score before the rewrite. */
   beforeScore?: number;
-  /** Show the Deslop button. */
+  /** Show the Deslop and Ask me buttons. */
   canDeslop: boolean;
   thumb?: 'up' | 'down' | null;
   /** A line under the pill. */
@@ -159,6 +171,8 @@ export interface PillView {
 
 export interface PillHandlers {
   deslop(): void;
+  /** Ask the writer a few questions, then rewrite with the answers. */
+  ask(): void;
   thumb(value: 'up' | 'down'): void;
   copyImage(): void;
   /** Switch between the rewrite and the original. */
@@ -167,6 +181,33 @@ export interface PillHandlers {
   copyText(): void;
 }
 
+/** What the pill is waiting on: a plain rewrite, the questions, or the rewrite with answers. */
+export type Busy = null | 'deslop' | 'ask' | 'answers';
+
+/** A question to show in the pill's form. */
+export interface PillQuestion {
+  id: number;
+  question: string;
+  /** The passage it is about, shown under the question. */
+  passage: string;
+}
+
+export interface PillAnswer {
+  id: number;
+  question: string;
+  /** What the person typed, trimmed. Empty when skipped. */
+  answer: string;
+}
+
+export const ANSWERS_NOTE = 'Your answers are sent to the Deslop rewrite service with the reply.';
+/** Longest answer the rewrite API accepts. */
+const MAX_ANSWER_CHARS = 500;
+
+const shorten = (s: string, max = 140) => {
+  const flat = s.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
+
 export class Pill {
   readonly host: HTMLElement;
   private readonly root: ShadowRoot;
@@ -174,8 +215,11 @@ export class Pill {
   private readonly noteLine: HTMLSpanElement;
   private view: PillView | null = null;
   private messageText = '';
-  private confirming: ((ok: boolean) => void) | null = null;
-  private busy = false;
+  /** True while a question or form is drawn in the pill instead of the buttons. */
+  private modal = false;
+  private busy: Busy = null;
+  /** The Ask me button as last drawn, to give focus back when the form closes. */
+  private askButton: HTMLButtonElement | null = null;
 
   constructor(private readonly handlers: PillHandlers) {
     this.host = document.createElement('deslop-pill');
@@ -209,7 +253,7 @@ export class Pill {
     this.draw();
   }
 
-  setBusy(busy: boolean): void {
+  setBusy(busy: Busy): void {
     this.busy = busy;
     this.draw();
   }
@@ -217,33 +261,98 @@ export class Pill {
   /** Ask the one-time question inside the pill. */
   confirm(question: string): Promise<boolean> {
     return new Promise((resolve) => {
-      this.confirming = (ok) => {
-        this.confirming = null;
+      this.modal = true;
+      let done = false;
+      const finish = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        this.modal = false;
         this.draw();
         resolve(ok);
       };
-      this.drawConfirm(question);
+      this.box.className = 'pill';
+      const wrap = el('div', 'confirm');
+      wrap.setAttribute('role', 'alertdialog');
+      const text = el('p', undefined, question);
+      const yes = el('button', 'primary', 'Continue');
+      const no = el('button', undefined, 'Cancel');
+      yes.type = no.type = 'button';
+      yes.addEventListener('click', () => finish(true));
+      no.addEventListener('click', () => finish(false));
+      wrap.append(text, yes, no);
+      this.box.replaceChildren(wrap);
+      yes.focus();
     });
   }
 
-  private drawConfirm(question: string): void {
-    this.box.className = 'pill';
-    const wrap = el('div', 'confirm');
-    wrap.setAttribute('role', 'alertdialog');
-    const text = el('p', undefined, question);
-    const yes = el('button', 'primary', 'Continue');
-    const no = el('button', undefined, 'Cancel');
-    yes.type = no.type = 'button';
-    yes.addEventListener('click', () => this.confirming?.(true));
-    no.addEventListener('click', () => this.confirming?.(false));
-    wrap.append(text, yes, no);
-    this.box.replaceChildren(wrap);
-    yes.focus();
+  /**
+   * Show the questions as a small form inside the pill. Resolves with one
+   * answer per question (empty when skipped), or null on Cancel or Escape.
+   */
+  askQuestions(questions: readonly PillQuestion[]): Promise<PillAnswer[] | null> {
+    return new Promise((resolve) => {
+      this.modal = true;
+      let done = false;
+      const finish = (answers: PillAnswer[] | null) => {
+        if (done) return;
+        done = true;
+        this.modal = false;
+        this.draw();
+        if (answers === null) this.askButton?.focus();
+        resolve(answers);
+      };
+      this.box.className = 'pill form';
+      const form = el('form', 'questions');
+      form.setAttribute('aria-label', 'Questions about this reply');
+      const inputs = questions.map((q, i) => {
+        const field = el('div', 'field');
+        const id = `deslop-q-${i}`;
+        const label = el('label', undefined, q.question);
+        label.htmlFor = id;
+        const input = el('input');
+        input.type = 'text';
+        input.id = id;
+        input.maxLength = MAX_ANSWER_CHARS;
+        input.autocomplete = 'off';
+        const passage = el('span', 'passage', `About: "${shorten(q.passage)}"`);
+        passage.id = `${id}-about`;
+        input.setAttribute('aria-describedby', passage.id);
+        field.append(label, input, passage);
+        form.append(field);
+        return input;
+      });
+      const privacy = el('p', 'privacy', ANSWERS_NOTE);
+      const actions = el('div', 'actions');
+      const go = el('button', 'primary', 'Rewrite with my answers');
+      go.type = 'submit';
+      const cancel = el('button', undefined, 'Cancel');
+      cancel.type = 'button';
+      actions.append(go, cancel);
+      form.append(privacy, actions);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        finish(questions.map((q, i) => ({ id: q.id, question: q.question, answer: inputs[i]!.value.trim() })));
+      });
+      cancel.addEventListener('click', () => finish(null));
+      form.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(null);
+        }
+      });
+      // Outside the shadow root a key press looks as if it came from the pill, not a text field,
+      // and some chat pages move such typing into their own composer. Keep it in the form.
+      for (const type of ['keydown', 'keyup', 'keypress'] as const) form.addEventListener(type, (e) => e.stopPropagation());
+      this.box.replaceChildren(form);
+      // Chat pages often pin their composer over the bottom of the page; keep the form clear of it.
+      form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      inputs[0]?.focus({ preventScroll: true });
+    });
   }
 
   private draw(): void {
     const view = this.view;
-    if (!view || this.confirming) return;
+    if (!view || this.modal) return;
     this.box.className = view.kind === 'quiet' ? 'pill quiet' : 'pill';
     const parts: Node[] = [];
 
@@ -265,6 +374,7 @@ export class Pill {
     parts.push(summary);
 
     const buttons = el('span', 'buttons');
+    this.askButton = null;
     if (view.kind === 'after') {
       const up = el('button', 'icon');
       up.type = 'button';
@@ -293,12 +403,19 @@ export class Pill {
       buttons.append(toggle, copy, up, down, image);
     }
     if (view.canDeslop && view.kind !== 'quiet') {
-      const go = el('button', 'primary', this.busy ? 'Rewriting…' : 'Deslop');
+      const go = el('button', 'primary', this.busy === 'deslop' ? 'Rewriting…' : 'Deslop');
       go.type = 'button';
-      go.disabled = this.busy;
+      go.disabled = this.busy !== null;
       go.title = 'Rewrite this reply without these habits, right here';
       go.addEventListener('click', () => this.handlers.deslop());
-      buttons.append(go);
+      const askLabel = this.busy === 'ask' ? 'Finding questions…' : this.busy === 'answers' ? 'Rewriting…' : 'Ask me';
+      const ask = el('button', undefined, askLabel);
+      ask.type = 'button';
+      ask.disabled = this.busy !== null;
+      ask.title = 'Answer a few questions about the vague parts, then rewrite with your answers';
+      ask.addEventListener('click', () => this.handlers.ask());
+      buttons.append(go, ask);
+      this.askButton = ask;
     }
     if (buttons.childNodes.length > 0) parts.push(buttons);
 

@@ -89,6 +89,52 @@ describe('checkText', () => {
   });
 });
 
+describe('the invented guard', () => {
+  const wide = { min: 0.1, max: 5 };
+  const inv = (original: string, rewrite: string, additionsFrom: string) =>
+    checkText(original, rewrite, { additionsFrom, bounds: wide }).map((f) => f.guard);
+
+  it('fails an added number, name, URL or email that is in neither the passage nor the source', () => {
+    expect(inv('Sales grew a lot last year.', 'Sales grew 40% last year.', 'The whole doc.')).toEqual(['invented']);
+    expect(inv('A customer loved it.', 'A customer named Bob loved it.', 'The whole doc.')).toEqual(['invented']);
+    expect(inv('See the docs for more.', 'See https://x.io/docs for more.', 'The whole doc.')).toEqual(['invented']);
+    expect(inv('See the docs for more.', 'See [the docs](https://x.io/docs) for more.', 'The whole doc.')).toEqual(['invented']);
+    expect(inv('Write to us.', 'Write to help@x.io.', 'The whole doc.')).toEqual(['invented']);
+  });
+
+  it('says what was added', () => {
+    const f = checkText('A customer loved it.', 'A customer named Bob loved it 3 times.', { additionsFrom: '', bounds: wide });
+    expect(f).toEqual([{ guard: 'invented', message: 'added "3", "Bob", which appear in neither the passage nor the answer' }]);
+  });
+
+  it('passes when the fact is in the source', () => {
+    expect(inv('Sales grew a lot last year.', 'Sales grew 40% last year.', 'The doc.\nIt was 40%.')).toEqual([]);
+    expect(inv('A customer loved it.', 'A customer named Bob loved it.', 'bob from the shop')).toEqual([]);
+    expect(inv('See the docs for more.', 'See https://x.io/docs for more.', 'They are at https://x.io/docs')).toEqual([]);
+    expect(inv('See the docs for more.', 'See [the docs](https://x.io/docs) for more.', 'https://x.io/docs')).toEqual([]);
+    expect(inv('Write to us.', 'Write to help@x.io.', 'HELP@x.io')).toEqual([]);
+  });
+
+  it('passes facts that were already in the passage', () => {
+    expect(inv('Acme grew 10% at https://a.io.', 'Acme grew by 10% this year at https://a.io.', '')).toEqual([]);
+  });
+
+  it('compares numbers by their digits: "40 percent" allows "40%", "1200 dollars" allows "$1,200"', () => {
+    expect(inv('Sales grew a lot.', 'Sales grew 40%.', 'about 40 percent')).toEqual([]);
+    expect(inv('It cost a lot.', 'It cost $1,200.', 'it was 1200 dollars')).toEqual([]);
+    expect(inv('It took a while.', 'It took 3h.', 'three hours')).toEqual(['invented']);
+  });
+
+  it('does not run without additionsFrom', () => {
+    expect(checkText('Sales grew a lot.', 'Sales grew 40% for Bob.', { bounds: wide })).toEqual([]);
+    expect(failed('In 2024 Acme shipped it.', 'In 2024 Acme shipped it to Bob.')).toEqual([]);
+  });
+
+  it('runs alongside the other guards', () => {
+    expect(inv('In 2024 we grew.', 'We grew 40%.', '')).toEqual(['numbers', 'invented']);
+  });
+});
+
 describe('checkRewrite', () => {
   const text = 'Intro here. The landscape is vast and we see it. Outro here.';
   const unit = planUnits(text, lint(text).findings)[0]!;

@@ -6,7 +6,7 @@
 //   node scripts/build-web.mjs extension zip   build the extension, then zip it
 //
 // Targets:
-//   site       site/app.ts -> site/dist/, and the page's CSP rewritten from the config
+//   site       site/{app,teams}.ts -> site/dist/, and each page's CSP rewritten from the config
 //   extension  extension/src/{content,popup,background}.ts -> extension/dist/, plus the manifest
 //              (with the rewrite API's origin from src/browser/config.ts added),
 //              popup.html, CSS and generated PNG icons, so extension/dist/ loads
@@ -68,15 +68,20 @@ function contentSecurityPolicy(config) {
   ].join('; ');
 }
 
-/** Rewrite the CSP meta tag in site/index.html so it matches the config. */
+/** The site's pages: the writer page and the teams page. Each carries the same CSP. */
+const SITE_PAGES = ['site/index.html', 'site/teams.html'];
+
+/** Rewrite the CSP meta tag in each site page so it matches the config. */
 async function writeSitePolicy() {
   const config = await loadConfig();
-  const file = at('site/index.html');
-  const html = await readFile(file, 'utf8');
   const tag = /(<meta http-equiv="Content-Security-Policy" content=")[^"]*(">)/;
-  if (!tag.test(html)) throw new Error('site/index.html has no Content-Security-Policy meta tag');
-  const next = html.replace(tag, `$1${contentSecurityPolicy(config)}$2`);
-  if (next !== html) await writeFile(file, next);
+  for (const page of SITE_PAGES) {
+    const file = at(page);
+    const html = await readFile(file, 'utf8');
+    if (!tag.test(html)) throw new Error(`${page} has no Content-Security-Policy meta tag`);
+    const next = html.replace(tag, `$1${contentSecurityPolicy(config)}$2`);
+    if (next !== html) await writeFile(file, next);
+  }
 }
 
 const EXTENSION_STATIC = ['popup.html', 'popup.css', 'content.css'];
@@ -124,7 +129,7 @@ async function zipExtension() {
 
 const TARGETS = {
   site: {
-    entryPoints: { app: at('site/app.ts') },
+    entryPoints: { app: at('site/app.ts'), teams: at('site/teams.ts') },
     outdir: at('site/dist'),
     after: writeSitePolicy,
   },

@@ -2,10 +2,11 @@ import { buildRewritePrompt } from '../src/core/deslop-prompt.js';
 import { lint } from '../src/core/linter.js';
 import type { Finding, LintResult } from '../src/core/types.js';
 import { bandWords, copyCanvas, renderCard } from '../src/browser/card.js';
-import { CARD_WATERMARK, CHROME_STORE_URL, REPO_URL, WAITLIST_FORM_ACTION } from '../src/browser/config.js';
+import { CARD_WATERMARK, CHROME_STORE_URL, REPO_URL } from '../src/browser/config.js';
 import { renderMarked } from '../src/browser/marks.js';
 import { capitalize, summarizeFindings, timesText } from '../src/browser/summary.js';
 import { SAMPLE_POST } from './sample.js';
+import { wireWaitlist } from './waitlist.js';
 
 const DEBOUNCE_MS = 140;
 const ANNOUNCE_MS = 900;
@@ -309,16 +310,7 @@ if (CHROME_STORE_URL) {
   chrome.textContent = 'Add to Chrome';
 }
 
-const waitlist = $<HTMLFormElement>('waitlist');
-if (WAITLIST_FORM_ACTION) {
-  waitlist.action = WAITLIST_FORM_ACTION;
-  for (const control of waitlist.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
-    control.disabled = false;
-  }
-  $('waitlist-note').textContent = 'One email when Pro is ready. Nothing else.';
-} else {
-  waitlist.addEventListener('submit', (event) => event.preventDefault());
-}
+wireWaitlist($<HTMLFormElement>('waitlist'), $('waitlist-note'), 'One email when Pro is ready. Nothing else.');
 
 const repo = $<HTMLAnchorElement>('repo');
 if (REPO_URL) {

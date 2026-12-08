@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FEEDBACK_SCHEMA } from '../../src/core/feedback.js';
+import { FEEDBACK_SCHEMA, makeFeedbackRecord } from '../../src/core/feedback.js';
 import { lint } from '../../src/core/linter.js';
 import { EXTENSION_VERSION, extensionRulesetHash, thumbRecord, toJsonl, withRecord } from '../../extension/src/record.js';
 import type { Side } from '../../extension/src/record.js';
@@ -51,6 +51,29 @@ describe('feedback records from the thumbs', () => {
     expect(r.final).toBe(before.text);
     expect(r.scores.final).toBe(before.score);
     expect(r.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('records which button made the rewrite', () => {
+    expect(thumbRecord({ before, after, thumb: 'up', method: 'ask' }).method).toBe('ask');
+    expect(thumbRecord({ before, after, thumb: 'up', method: 'rewrite' }).method).toBe('rewrite');
+    // Deslop is the default, and the field is always written.
+    expect(thumbRecord({ before, after, thumb: 'down' }).method).toBe('rewrite');
+    expect(JSON.parse(toJsonl([thumbRecord({ before, after, thumb: 'up', method: 'ask' })])).method).toBe('ask');
+  });
+
+  it('a record built without a method has no method key', () => {
+    const r = makeFeedbackRecord({
+      version: '1',
+      rulesetHash: 'h',
+      source: 'cli',
+      text: 'abc',
+      unit: { start: 0, end: 3 },
+      suggestion: 'xyz',
+      decision: 'accepted',
+      reviewed: true,
+    });
+    expect('method' in r).toBe(false);
+    expect(JSON.parse(JSON.stringify(r))).not.toHaveProperty('method');
   });
 
   it('the ruleset hash is stable', () => {

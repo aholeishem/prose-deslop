@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Deslop for teams: a writing standard both sides can check</title>
+  <meta name="description" content="For agencies, editors and content teams. Agree a written style policy, let writers check against it for free, and get a report by line that anyone can rerun with the same result. It does not say who wrote a text.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c1a17'/%3E%3Cpath d='M8 21.5h16' stroke='%23e8743b' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M10 9h5.5a5.5 5.5 0 0 1 0 11H10z' fill='none' stroke='%23f7f5f0' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="dist/teams.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#join">Skip to the waitlist</a>
+
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./" aria-label="Deslop home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8"/><path class="brand-line" d="M8 21.5h16"/><path class="brand-d" d="M10 9h5.5a5.5 5.5 0 0 1 0 11H10z"/></svg>
+        <span>Deslop <span class="brand-sub">for teams</span></span>
+      </a>
+      <a class="button button-quiet" href="./">For writers: free check</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="title">
+      <p class="eyebrow">For agencies, editors and content teams</p>
+      <h1 id="title">A writing standard both sides can check.</h1>
+      <p class="lede">An AI detector hands you a verdict that neither you nor your writer can check, and each flagged draft turns into an argument. Deslop replaces the verdict with a written policy. Your writers check their drafts against it for free before they send, and you get a report by line that anyone can rerun and get the same result.</p>
+      <p class="hero-actions"><a class="button button-primary" href="#join">Join the waitlist</a> <a class="link-button" href="#example">See an example report</a></p>
+    </section>
+
+    <section class="wrap steps-section" aria-labelledby="how-title">
+      <h2 id="how-title" class="section-title">How it works</h2>
+      <ol class="steps">
+        <li class="panel">
+          <p class="step-num" aria-hidden="true">1</p>
+          <h3>You write the policy once</h3>
+          <p>House rules, the phrases you never want to see, a score ceiling, and how much vague, abstract writing you will accept. It is a short file you can read, not a model you have to trust.</p>
+        </li>
+        <li class="panel">
+          <p class="step-num" aria-hidden="true">2</p>
+          <h3>Writers check for free</h3>
+          <p>Before they submit, writers run the same check against your policy. They see each line that breaks it and why, and fix it on their side. They never pay.</p>
+        </li>
+        <li class="panel">
+          <p class="step-num" aria-hidden="true">3</p>
+          <h3>You get a report by line</h3>
+          <p>Each finding names the line, the rule and the reason. Run it again on the same text with the same policy, on any machine, and the report comes out the same. A disagreement is about one line and one rule.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="wrap example" id="example" aria-labelledby="example-title">
+      <h2 id="example-title" class="section-title">An example report</h2>
+      <p class="section-lede">A client policy that bans two phrases and sets a score ceiling of 30, checked against a sample article on leading through change.</p>
+      <div class="report-grid">
+        <figure class="report">
+          <figcaption class="report-label">The policy: <code>.deslop.json</code></figcaption>
+<pre class="code" tabindex="0"><code>{
+  "extends": "recommended",
+  "rules": {
+    "stock-phrases": ["error", {
+      "ban": [
+        "in uncertain times",
+        "thrive"
+      ]
+    }]
+  },
+  "score": { "max": 30 }
+}</code></pre>
+        </figure>
+        <figure class="report">
+          <figcaption class="report-label">The report</figcaption>
+<pre class="code" tabindex="0"><code><span class="code-prompt">$ deslop check leadership-change.md</span>
+leadership-change.md    slop score 60/100 (sloppy)
+  3:193   What separates strong leaders from the rest…  contrast framing
+  7:1     In uncertain times                            stock phrase
+  7:21    people don't need leaders with all the answ…  contrast framing
+  11:4    Anchor to purpose, not to plans               contrast framing
+  13:1    Plans change. Purpose should not.             contrast framing
+  17:269  This is not softness; it is how you keep yo…  contrast framing
+  27:44   thrive                                        stock phrase
+
+7 problems (2 errors, 5 warnings) in 1 file</code></pre>
+        </figure>
+      </div>
+      <p class="report-note">Real output from the open-source command line tool, on a 441-word sample article. The score is 60 against a ceiling of 30, and both banned phrases appear, so the draft does not pass and the command exits with a failure. Each row gives the line and column, so the writer knows what to change. Run it twice and it prints the same thing.</p>
+    </section>
+
+    <section class="wrap about" aria-labelledby="compare-title">
+      <h2 id="compare-title">Why a policy instead of a detector</h2>
+      <div class="table-wrap">
+        <table class="compare">
+          <thead>
+            <tr><th scope="col"><span class="visually-hidden">Question</span></th><th scope="col">AI detector</th><th scope="col">Deslop policy</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">What you get</th><td data-label="AI detector">A percentage with no reasons</td><td data-label="Deslop policy">Findings by line, each with the rule it breaks</td></tr>
+            <tr><th scope="row">Who sets the bar</th><td data-label="AI detector">The vendor</td><td data-label="Deslop policy">You, in a file your writers can read</td></tr>
+            <tr><th scope="row">Can the writer check first?</th><td data-label="AI detector">Only with the same tool, plan and settings</td><td data-label="Deslop policy">Yes, for free, with your exact policy</td></tr>
+            <tr><th scope="row">Same text, same result?</th><td data-label="AI detector">Not promised; scores move when the model changes</td><td data-label="Deslop policy">Yes, on any machine</td></tr>
+            <tr><th scope="row">Says who wrote it?</th><td data-label="AI detector">Claims to</td><td data-label="Deslop policy">No, and it does not try</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="wrap about" aria-labelledby="not-title">
+      <h2 id="not-title">What it is, and what it isn't</h2>
+      <div class="about-grid">
+        <div>
+          <h3>It does not say who wrote a text</h3>
+          <p>A score cannot prove whether a person or a model wrote something. People write these patterns too, and a model can write clean prose. Deslop checks the text against rules you chose. That is all it claims.</p>
+        </div>
+        <div>
+          <h3>It is not a way past detectors</h3>
+          <p>It does not try to make text pass an AI detector, and it should not be sold to writers as one. It holds drafts to a standard you both agreed in writing.</p>
+        </div>
+        <div>
+          <h3>It is open and repeatable</h3>
+          <p>The rules are open source and deterministic: no model decides the score. Anyone with the text and the policy can rerun the check and see the same findings.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap pro" id="join" aria-labelledby="join-title">
+      <div class="panel pro-panel">
+        <h2 id="join-title">Team workspaces, from $49 a month</h2>
+        <p>Priced per client workspace. Writers check for free. We are talking with agencies and editors now; join the list to help shape the first version.</p>
+        <form id="team-waitlist" class="waitlist waitlist-wide" method="post" novalidate>
+          <input type="hidden" name="audience" value="teams">
+          <div class="form-grid">
+            <div class="form-field form-field-full">
+              <label for="team-email" class="field-label">Work email</label>
+              <input id="team-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required disabled>
+            </div>
+            <div class="form-field">
+              <label for="team-role" class="field-label">Your role</label>
+              <select id="team-role" name="role" disabled>
+                <option value="">Choose one</option>
+                <option value="agency-owner">Agency owner</option>
+                <option value="managing-editor">Managing editor</option>
+                <option value="head-of-content">Head of content</option>
+                <option value="content-manager">Content or SEO manager</option>
+                <option value="writer">Writer or freelancer</option>
+                <option value="other">Something else</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="team-size" class="field-label">Writers you work with</label>
+              <select id="team-size" name="team_size" disabled>
+                <option value="">Choose one</option>
+                <option value="1">Just one</option>
+                <option value="2-10">2 to 10</option>
+                <option value="11-50">11 to 50</option>
+                <option value="51+">51 or more</option>
+              </select>
+            </div>
+            <div class="form-field form-field-full">
+              <label for="team-spend" class="field-label">What you pay for an AI detector today</label>
+              <select id="team-spend" name="detector_spend" disabled>
+                <option value="">Choose one</option>
+                <option value="none">Nothing, we don't use one</option>
+                <option value="under-50">Under $50 a month</option>
+                <option value="50-200">$50 to $200 a month</option>
+                <option value="200-500">$200 to $500 a month</option>
+                <option value="over-500">Over $500 a month</option>
+                <option value="unsure">Not sure</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="button button-primary" disabled>Join the waitlist</button>
+          <p class="hint" id="team-waitlist-note">Waitlist opens soon.</p>
+        </form>
+      </div>
+      <p class="cross-link">Writing for a client? <a href="./">Check your own draft for free</a>. No account, and your text never leaves the page.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Deslop checks writing style against rules you can read. It does not say who wrote a text.</p>
+    <p class="foot-links"><a href="./">For writers</a> <a id="repo" hidden>Source code</a></p>
+  </footer>
+</body>
+</html>

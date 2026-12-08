@@ -1,13 +1,23 @@
 /**
- * The one operation the hosted Deslop API offers: take a text, return the
- * rewrite. The prompts, the guards and the retry loop all run here, on the
- * server, so a client only ever sees text in and text out.
+ * The operations the hosted Deslop API offers: take a text and return the
+ * rewrite, or return a few questions for the writer and then the rewrite that
+ * uses their answers. The prompts, the guards and the retry loop all run here,
+ * on the server, so a client only ever sees text in and text out.
  */
 
 import { lint } from '../core/linter.js';
 import type { ScoreBand } from '../core/score.js';
-import { applySuggestions, diffWords, fix, passingSuggestions } from '../fix/index.js';
-import type { Provider, Replacement } from '../fix/index.js';
+import {
+  applySuggestions,
+  askCandidates,
+  askSystemPrompt,
+  askUserPrompt,
+  diffWords,
+  fix,
+  parseQuestions,
+  passingSuggestions,
+} from '../fix/index.js';
+import type { Provider, Question, Replacement, WriterAnswer } from '../fix/index.js';
 
 export interface RewriteResponse {
   /** The full rewritten text. Equal to the input when nothing could be improved. */
@@ -58,6 +68,8 @@ export interface RewriteOptions {
   provider: Provider;
   lang?: string;
   signal?: AbortSignal;
+  /** The writer's answers to questions from `ask`, by unit id. */
+  answers?: ReadonlyMap<number, WriterAnswer>;
 }
 
 /** Rewrite `text` without the patterns the linter finds. Provider failures throw ProviderError. */
@@ -66,6 +78,7 @@ export async function rewrite(text: string, options: RewriteOptions): Promise<Re
     provider: options.provider,
     ...(options.lang ? { lang: options.lang } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
+    ...(options.answers && options.answers.size > 0 ? { answers: options.answers } : {}),
   });
   const chosen = passingSuggestions(result);
   const final = applySuggestions(result, chosen);
@@ -78,4 +91,25 @@ export async function rewrite(text: string, options: RewriteOptions): Promise<Re
     rewritten: chosen.size,
     kept: result.units.length - chosen.size,
   };
+}
+
+export interface AskResponse {
+  /** Zero to three questions, each about one passage. */
+  questions: Question[];
+  before: { score: number; band: ScoreBand };
+}
+
+/**
+ * Questions for the writer about the vaguest passages of `text`. Units are
+ * planned without asking for rewrites, so their ids match the ones `rewrite`
+ * plans for the same text. No candidates, or no usable question, gives an
+ * empty list. Provider failures throw ProviderError.
+ */
+export async function ask(text: string, options: Omit<RewriteOptions, 'answers'>): Promise<AskResponse> {
+  const planned = await fix(text, { provider: null, ...(options.lang ? { lang: options.lang } : {}) });
+  const before = { score: planned.before.score.value, band: planned.before.score.band };
+  const candidates = askCandidates(planned.units.map((s) => s.unit));
+  if (candidates.length === 0) return { questions: [], before };
+  const reply = await options.provider.complete(askSystemPrompt(), askUserPrompt(candidates), options.signal);
+  return { questions: parseQuestions(reply, candidates), before };
 }

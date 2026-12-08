@@ -42,6 +42,27 @@ describe('prompts', () => {
     expect(user).toContain('Previous rewrite:\n<<<\nIt is vast.\n>>>');
   });
 
+  it('has a variant for rewrites that use the writer\'s answers', () => {
+    const s = systemPrompt('spans', { answers: true });
+    expect(s).toContain("use the facts in the answer to replace the vague wording");
+    expect(s).toContain('Add nothing that is in neither the passage nor its answer');
+    expect(s).toContain('[{"id"');
+    expect(s).not.toContain('—');
+    expect(systemPrompt('spans', {})).toBe(systemPrompt());
+  });
+
+  it('shows the question and the answer under the matching passage only', () => {
+    const text = 'The landscape is vast. Plain middle. Another landscape here.';
+    const units = planUnits(text, lint(text).findings);
+    expect(units.map((u) => u.id)).toEqual([1, 2]);
+    const user = userPrompt(units, 'spans', undefined, new Map([[2, { question: 'Which place?\n', answer: ' The Gobi. ' }]]));
+    const [first, second] = user.split('\n\nPassage 2');
+    expect(first).not.toContain('Question to the writer');
+    expect(second).toContain("Question to the writer: Which place?\nThe writer's answer:\n<<<\nThe Gobi.\n>>>");
+    expect(second!.indexOf('The writer')).toBeLessThan(second!.indexOf('Passage to rewrite'));
+    expect(userPrompt(units)).toBe(userPrompt(units, 'spans', undefined, new Map()));
+  });
+
   it('sends the whole document in full mode, without separate context', () => {
     const text = 'A landscape.\n\nMore text.\n';
     const user = userPrompt(planFull(text, lint(text).findings), 'full');

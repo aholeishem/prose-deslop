@@ -77,6 +77,8 @@ You do not need a terminal for any of this.
 
 The extension works on ChatGPT, Gemini and Claude. When a reply finishes, Deslop draws a wavy underline under each tell; hover one to see why it was flagged. Under the reply sits a small pill with the score and one **Deslop** button. Click it and the reply is rewritten in place, keeping every fact, number, name and link and the reply's own formatting. Nothing is posted in the chat: the rewrite comes from the Deslop rewrite API, shows where the reply was, and **Show original** switches back. The rewrite gets a score too, so you can compare the two, and a thumbs up or down tells Deslop whether the rewrite was better. The first click tells you that the reply's text goes to the Deslop rewrite service.
 
+Beside Deslop sits **Ask me**, an experiment. Vague writing is often missing facts that no rewrite can invent, so Ask me sends the reply's text to the same rewrite API, which comes back with up to three short questions about the vague parts ("which customer?", "what number?"). Answer the ones you can and click **Rewrite with my answers**: the reply's text goes to the API again with your answers, and the rewrite uses them. It still keeps every fact from the reply, and a rewrite that adds a number, name or link found in neither the reply nor your answers is thrown away. The thumbs record which button made each rewrite, so the two can be compared.
+
 There is no API key and no settings page. The toolbar icon opens a paste box for text that is not in a chatbot, a switch to turn Deslop off on the current site, and buttons to export or clear your ratings. You can also copy a before-and-after card as an image to share.
 
 ### Paste-and-score web page (coming soon)

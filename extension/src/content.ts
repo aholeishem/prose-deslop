@@ -3,12 +3,14 @@
  * Deslop's content script. Watches the chat for finished assistant replies,
  * lints each one once, underlines what it found with the CSS Custom Highlight
  * API (no changes inside the reply's DOM), and puts a pill under it with the
- * score and the Deslop button.
+ * score and the Deslop and Ask me buttons.
  *
  * Nothing here talks to the network. A Deslop click hands the reply's text to
  * the background worker, which asks the Deslop rewrite API; the rewrite is then
- * shown in place of the reply, in a copy of its DOM. Nothing is posted in the
- * chat, and the original stays one click away.
+ * shown in place of the reply, in a copy of its DOM. Ask me first asks the API
+ * for a few questions about the vague passages, shows them in the pill, and
+ * sends the answers back with the text for the rewrite. Nothing is posted in
+ * the chat, and the original stays one click away.
  */
 
 import { fnv1a64 } from '../../src/core/feedback.js';
@@ -21,9 +23,18 @@ import { layoutStatus, selectSite, type LayoutStatus, type SiteAdapter } from '.
 import { copyText } from './clipboard.js';
 import { extract, mapIsLive, spanToBoundaries, type DomNode, type Extracted } from './extract.js';
 import { thumbRecord, type Side } from './record.js';
-import { applyToDom, REWRITE_MESSAGE, type RewriteReply, type RewriteRequest } from './rewrite.js';
+import {
+  applyToDom,
+  ASK_MESSAGE,
+  REWRITE_MESSAGE,
+  type Answer,
+  type AskReply,
+  type AskRequest,
+  type RewriteReply,
+  type RewriteRequest,
+} from './rewrite.js';
 import { appendFeedback, onSiteSwitch, readRewriteConfirmed, readSiteOn, writeRewriteConfirmed } from './settings.js';
-import { Notice, Pill, Tooltip, themeOf, type Theme, type TipItem } from './ui.js';
+import { Notice, Pill, Tooltip, themeOf, type Busy, type Theme, type TipItem } from './ui.js';
 
 /** Wait this long after the last DOM change before looking. */
 const DEBOUNCE_MS = 250;
@@ -35,6 +46,8 @@ const LINT_BUDGET_MS = 40;
 export const CONFIRM_QUESTION =
   "Deslop will send this reply's text to the Deslop rewrite service and show the rewrite here. Nothing is posted in the chat. Continue?";
 export const UNREADABLE = "Deslop can't read this page layout yet.";
+export const NO_QUESTIONS = 'Nothing here needs a question. Use Deslop for a plain rewrite.';
+const RESTARTED = 'Deslop was updated or restarted. Reload the page and try again.';
 
 interface Item {
   range: Range;
@@ -59,7 +72,7 @@ interface ReplyState {
   pill: Pill | null;
   /** The rewrite, once Deslop was clicked and the API answered. */
   rewrite: Rewrite | null;
-  busy: boolean;
+  busy: Busy;
   thumb: 'up' | 'down' | null;
   recordId: string | undefined;
 }
@@ -73,6 +86,8 @@ interface Rewrite {
   extracted: Extracted;
   items: Item[];
   showing: 'rewrite' | 'original';
+  /** Which button made it: Deslop ("rewrite") or Ask me ("ask"). */
+  method: 'rewrite' | 'ask';
 }
 
 const HIGHLIGHTS = ['deslop-warn', 'deslop-error', 'deslop-warn-dark', 'deslop-error-dark', 'deslop-active'] as const;
@@ -196,7 +211,7 @@ class Controller {
       if (!s) {
         s = {
           el, index: i, signature: '', changedAt: now, lintedSignature: null, extracted: null, result: null,
-          items: [], theme: 'light', pill: null, rewrite: null, busy: false, thumb: null, recordId: undefined,
+          items: [], theme: 'light', pill: null, rewrite: null, busy: null, thumb: null, recordId: undefined,
         };
         this.states.set(el, s);
       }
@@ -438,6 +453,7 @@ class Controller {
       const state = s;
       s.pill = new Pill({
         deslop: () => void this.onDeslop(state),
+        ask: () => void this.onAsk(state),
         thumb: (value) => void this.onThumb(state, value),
         copyImage: () => void this.onCopyImage(state),
         toggle: () => this.onToggle(state),
@@ -477,34 +493,81 @@ class Controller {
     if (anchor.nextElementSibling !== pill.host) anchor.after(pill.host);
   }
 
+  /** The one-time note that the reply goes to the rewrite service. False when the person cancels. */
+  private async confirmOnce(pill: Pill): Promise<boolean> {
+    if (await readRewriteConfirmed()) return true;
+    const ok = await pill.confirm(CONFIRM_QUESTION);
+    if (ok) await writeRewriteConfirmed();
+    return ok;
+  }
+
+  /** Hand a request to the background worker. */
+  private async send<R extends RewriteReply | AskReply>(request: RewriteRequest | AskRequest): Promise<R> {
+    try {
+      return ((await chrome.runtime.sendMessage(request)) as R | undefined) ?? ({ ok: false, message: "Couldn't get a rewrite." } as R);
+    } catch {
+      return { ok: false, message: RESTARTED } as R;
+    }
+  }
+
+  /** The reply changed or went away while we waited, so what we have no longer fits it. */
+  private stale(s: ReplyState, before: Side): boolean {
+    return !s.el.isConnected || !s.extracted || s.extracted.text !== before.text;
+  }
+
   private async onDeslop(s: ReplyState): Promise<void> {
     const pill = s.pill;
     const before = sideOf(s);
     if (!pill || !before || s.busy || s.rewrite) return;
-    if (!(await readRewriteConfirmed())) {
-      const ok = await pill.confirm(CONFIRM_QUESTION);
-      if (!ok) return;
-      await writeRewriteConfirmed();
-    }
-    s.busy = true;
+    if (!(await this.confirmOnce(pill))) return;
+    await this.rewriteWith(s, before, 'rewrite');
+  }
+
+  private async onAsk(s: ReplyState): Promise<void> {
+    const pill = s.pill;
+    const before = sideOf(s);
+    if (!pill || !before || s.busy || s.rewrite) return;
+    if (!(await this.confirmOnce(pill))) return;
+    s.busy = 'ask';
     pill.message('');
     this.renderPill(s);
-    let reply: RewriteReply;
-    try {
-      const request: RewriteRequest = { type: REWRITE_MESSAGE, text: before.text };
-      reply = (await chrome.runtime.sendMessage(request)) as RewriteReply;
-    } catch {
-      reply = { ok: false, message: 'Deslop was updated or restarted. Reload the page and try again.' };
+    const reply = await this.send<AskReply>({ type: ASK_MESSAGE, text: before.text });
+    s.busy = null;
+    this.renderPill(s);
+    if (this.stale(s, before)) return;
+    if (!reply.ok) {
+      pill.message(reply.message || "Couldn't get any questions.");
+      return;
     }
-    s.busy = false;
+    if (reply.result.questions.length === 0) {
+      pill.message(NO_QUESTIONS);
+      return;
+    }
+    const filled = await pill.askQuestions(reply.result.questions);
+    // Skipped questions are left out; with nothing answered there is nothing to send.
+    const answers: Answer[] = (filled ?? []).filter((a) => a.answer !== '');
+    if (answers.length === 0 || this.stale(s, before) || s.busy || s.rewrite) return;
+    await this.rewriteWith(s, before, 'ask', answers);
+  }
+
+  /** Ask for the rewrite, with the writer's answers for Ask me, and show it. */
+  private async rewriteWith(s: ReplyState, before: Side, method: 'rewrite' | 'ask', answers?: Answer[]): Promise<void> {
+    const pill = s.pill;
+    if (!pill) return;
+    s.busy = method === 'ask' ? 'answers' : 'deslop';
+    pill.message('');
+    this.renderPill(s);
+    const request: RewriteRequest = { type: REWRITE_MESSAGE, text: before.text, ...(answers ? { answers } : {}) };
+    const reply = await this.send<RewriteReply>(request);
+    s.busy = null;
     // The reply may have changed or gone while we waited.
-    if (!s.el.isConnected || !s.extracted || s.extracted.text !== before.text) {
+    if (this.stale(s, before)) {
       this.renderPill(s);
       return;
     }
-    if (!reply?.ok) {
+    if (!reply.ok) {
       this.renderPill(s);
-      pill.message(reply?.message ?? "Couldn't get a rewrite.");
+      pill.message(reply.message || "Couldn't get a rewrite.");
       return;
     }
     if (reply.result.replacements.length === 0) {
@@ -512,14 +575,20 @@ class Controller {
       pill.message('No rewrite passed the checks, so the reply is unchanged.');
       return;
     }
-    this.showRewrite(s, before, reply.result.replacements);
+    this.showRewrite(s, before, reply.result.replacements, method);
   }
 
   /** Build the rewritten copy of the reply and swap it in. */
-  private showRewrite(s: ReplyState, before: Side, replacements: { start: number; end: number; text: string }[]): void {
+  private showRewrite(
+    s: ReplyState,
+    before: Side,
+    replacements: { start: number; end: number; text: string }[],
+    method: 'rewrite' | 'ask',
+  ): void {
     const copy = s.el.cloneNode(true) as HTMLElement;
     const applied = applyToDom(copy, replacements, this.adapter.extractOptions);
     if (applied === 0) {
+      this.renderPill(s);
       s.pill?.message("Couldn't fit the rewrite into this reply.");
       return;
     }
@@ -530,7 +599,7 @@ class Controller {
     const extracted = extract(copy as unknown as DomNode, this.adapter.extractOptions);
     const result = this.lintText(extracted.text);
     const after: Side = { text: extracted.text, score: result.score.value, band: result.score.band, findings: result.findings };
-    s.rewrite = { host, copy, before, after, extracted, items: [], showing: 'rewrite' };
+    s.rewrite = { host, copy, before, after, extracted, items: [], showing: 'rewrite', method };
     s.thumb = null;
     s.recordId = undefined;
     s.el.after(host);
@@ -572,7 +641,7 @@ class Controller {
   private async onThumb(s: ReplyState, thumb: 'up' | 'down'): Promise<void> {
     const r = s.rewrite;
     if (!r || !s.pill) return;
-    const record = thumbRecord({ before: r.before, after: r.after, thumb });
+    const record = thumbRecord({ before: r.before, after: r.after, thumb, method: r.method });
     try {
       await appendFeedback(record, s.recordId);
       s.recordId = record.id;

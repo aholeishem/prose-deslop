@@ -16,15 +16,36 @@ const ANSWER =
   'Answer with JSON only, no other text and no code fences: an array with one object per passage, ' +
   '[{"id": <passage id>, "rewrite": "<the rewritten passage>"}].';
 
+/**
+ * Rules for a rewrite where some passages come with the writer's answer to a
+ * question about them (the "ask" fix). They replace the "change as little as
+ * possible" rule, since an answered passage is meant to gain the writer's facts.
+ */
+const ANSWERED_RULES = [
+  'Remove the patterns named for each passage. Fix only those.',
+  'Keep the meaning and every fact, number, name, link, URL, email address and inline code span exactly as written.',
+  'Keep the language, the register and the Markdown formatting (bold, links, code, list and heading markers).',
+  "Some passages come with a question to the writer and the writer's answer. In those passages, use the facts in the answer to replace the vague wording.",
+  'Add nothing that is in neither the passage nor its answer: no new names, numbers, links, examples, opinions or summaries.',
+  'Passages without an answer: change as little as possible.',
+  'Do not introduce em dashes or any of the patterns listed.',
+];
+
+export interface SystemPromptOptions {
+  /** Some passages carry the writer's answers (see `userPrompt`). */
+  answers?: boolean;
+}
+
 /** The system prompt for a mode. */
-export function systemPrompt(mode: FixMode = 'spans'): string {
+export function systemPrompt(mode: FixMode = 'spans', options: SystemPromptOptions = {}): string {
+  const rules = options.answers ? ANSWERED_RULES : RULES;
   const intro =
     mode === 'full'
       ? 'You edit a whole document to remove patterns that make writing read as generic machine-written filler.'
       : 'You edit passages of a document to remove patterns that make writing read as generic machine-written filler. ' +
         'Each passage comes with its surrounding paragraph as context. The context is read-only: use it to understand ' +
         'the passage, and never rewrite or repeat it.';
-  return `${intro}\n\nRules:\n${RULES.map((r) => `- ${r}`).join('\n')}\n\n${ANSWER}\n`;
+  return `${intro}\n\nRules:\n${rules.map((r) => `- ${r}`).join('\n')}\n\n${ANSWER}\n`;
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -55,11 +76,26 @@ export interface RetryNote {
   failures: string[];
 }
 
-/** The user message for one batch of units. */
-export function userPrompt(units: readonly RewriteUnit[], mode: FixMode = 'spans', retries?: Map<number, RetryNote>): string {
+/** The writer's answer to a question about one passage. */
+export interface WriterAnswer {
+  question: string;
+  answer: string;
+}
+
+/** The user message for one batch of units. `answers` adds the writer's answers under their passages. */
+export function userPrompt(
+  units: readonly RewriteUnit[],
+  mode: FixMode = 'spans',
+  retries?: Map<number, RetryNote>,
+  answers?: ReadonlyMap<number, WriterAnswer>,
+): string {
   const parts: string[] = [];
   for (const unit of units) {
     const lines = [`Passage ${unit.id}`, 'Patterns to remove:', ...describePatterns(unit).map((l) => `- ${l}`)];
+    const given = answers?.get(unit.id);
+    if (given) {
+      lines.push(`Question to the writer: ${oneLine(given.question)}`, `The writer's answer:\n<<<\n${given.answer.trim()}\n>>>`);
+    }
     const retry = retries?.get(unit.id);
     if (retry) {
       lines.push(
@@ -134,7 +170,7 @@ function balancedEnd(s: string, start: number): number {
 }
 
 /** Find the JSON in model output: inside a code fence if there is one, else after any leading prose. */
-function extractJson(raw: string): unknown {
+export function extractJson(raw: string): unknown {
   const whole = raw.trim();
   const fence = /```[A-Za-z]*[ \t]*\n?([\s\S]*?)```/.exec(whole);
   // A rewrite can itself contain a fence, so the unfenced text is the fallback.
@@ -156,10 +192,11 @@ function extractJson(raw: string): unknown {
   return undefined;
 }
 
-function asItems(parsed: unknown): unknown[] {
+/** The list of answer items, whether bare or wrapped in an object. */
+export function asItems(parsed: unknown): unknown[] {
   if (Array.isArray(parsed)) return parsed;
   if (typeof parsed === 'object' && parsed !== null) {
-    for (const key of ['rewrites', 'results', 'passages', 'items', 'data']) {
+    for (const key of ['rewrites', 'questions', 'results', 'passages', 'items', 'data']) {
       const v = (parsed as Record<string, unknown>)[key];
       if (Array.isArray(v)) return v;
     }
