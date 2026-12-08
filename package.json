@@ -1,9 +1,17 @@
 {
   "name": "prose-deslop",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.1.0",
   "description": "Catch AI slop in prose: underline it, score it, rewrite it.",
   "license": "MIT",
+  "author": "aholeishem",
+  "homepage": "https://aholeishem.github.io/prose-deslop/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aholeishem/prose-deslop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aholeishem/prose-deslop/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=20.12"
@@ -41,7 +49,8 @@
     "test": "vitest run",
     "eval": "npm run build && node scripts/eval.mjs",
     "schema": "npm run build && node scripts/gen-schema.mjs",
-    "docs:rules": "npm run build && node scripts/gen-rules-doc.mjs"
+    "docs:rules": "npm run build && node scripts/gen-rules-doc.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
   "keywords": [
     "ai-slop",

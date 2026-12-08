@@ -2,6 +2,8 @@
 
 Sound like yourself. Deslop underlines the habits that make writing read like a chatbot wrote it, gives the text a slop score from 0 to 100, and helps you rewrite it.
 
+Try it without installing anything: [paste text into the web page](https://aholeishem.github.io/prose-deslop/).
+
 Deslop is a style checker. It is not an AI detector: a score cannot prove who wrote something, people write these patterns too, and it will not help anyone get past a detector.
 
 ## Before and after

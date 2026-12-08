@@ -48,7 +48,7 @@ inputs:
   version:
     description: Version of the prose-deslop npm package to run.
     required: false
-    default: '0.0.1'
+    default: '0.1.0'
   comment:
     description: Post and update the sticky pull request comment.
     required: false
